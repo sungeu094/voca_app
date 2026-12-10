@@ -47,7 +47,7 @@ body.locked{position:fixed;inset:0;overflow:hidden;overscroll-behavior:none;touc
 .top::-webkit-scrollbar{display:none}
 .top>*{flex:none}
 .top h2{font-size:16px;margin:0 4px;white-space:nowrap}
-.top button{min-height:40px;padding:0 11px;white-space:nowrap}
+.top button{touch-action:manipulation;min-height:40px;padding:0 11px;white-space:nowrap}
 .sp{flex:1 1 0}
 .sep{width:1px;height:26px;background:var(--line);margin:0 2px}
 .dot{width:40px;padding:0!important;justify-content:center}
@@ -56,6 +56,15 @@ body.locked{position:fixed;inset:0;overflow:hidden;overscroll-behavior:none;touc
 .act{border-color:var(--blue);color:var(--blue);font-weight:700}
 .act.on{background:var(--blue);color:#fff}
 .act.need::after{content:"";width:7px;height:7px;border-radius:50%;background:var(--red)}
+.tabs{flex:none;display:flex;gap:6px;padding:8px calc(env(safe-area-inset-right) + 10px) 0 calc(env(safe-area-inset-left) + 10px);overflow-x:auto;scrollbar-width:none;justify-content:center}
+.tabs::-webkit-scrollbar{display:none}
+.tabs button{flex:none;min-width:50px;min-height:44px;padding:0 10px;font-weight:700;border-radius:10px;touch-action:manipulation}
+.tabs .s{color:var(--ink)}
+.tabs .k{color:var(--blue);border-color:#B9CCE8;background:light-dark(#E6EEF9,#1F2B3D)}
+.tabs .e{color:var(--org);border-color:#EFCB9F;background:light-dark(#FBEEDD,#3A2C1C)}
+.tabs .on.s{background:var(--ink);color:var(--bar);border-color:var(--ink)}
+.tabs .on.k{background:var(--blue);color:#fff;border-color:var(--blue)}
+.tabs .on.e{background:var(--org);color:#fff;border-color:var(--org)}
 .stage{flex:1 1 auto;position:relative;display:grid;place-items:center;padding:10px 10px calc(env(safe-area-inset-bottom) + 10px);overflow:hidden}
 .paper{position:relative;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.12),0 8px 30px rgba(0,0,0,.12);border-radius:3px}
 .paper canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
@@ -96,8 +105,8 @@ body.locked{position:fixed;inset:0;overflow:hidden;overscroll-behavior:none;touc
     <span class="sp"></span>
     <button id="save" class="act">저장 → R1~R10 복사</button>
     <button id="clear">비우기</button>
-    <button id="finger" title="애플펜슬이 없을 때 손가락으로 쓰기">손가락 필기</button>
   </div>
+  <nav class="tabs" id="tabs"></nav>
   <div class="stage" id="stage"><div class="paper" id="paper"><canvas id="cv"></canvas></div></div>
 </section>
 <div class="toast" id="toast"></div>
@@ -185,11 +194,6 @@ function header(){
   const dd=String(day).padStart(2,'0');
   txt(page==='study'?`DAY ${dd}`:`DAY ${dd} · R${rnum(page)}`,10,13.5,6.6,NAVY,700);
   txt(page==='study'?`공부 · ${(day-1)*40+1}–${day*40}번`:(ke(page)?'한→영 · 뜻 보고 영어 쓰기':'영→한 · 영어 보고 뜻 쓰기'),10,20,2.9,SOFT);
-  links=[];let w=10,x=200,y=10.5,h=8;
-  const tabs=[['공부','study'],...PAGES.slice(1).map(id=>[id,id])];
-  for(let i=tabs.length-1;i>=0;i--){const[l,id]=tabs[i];x-=w;const a=id===page;let c=NAVY,bg=BASE;
-    if(id[0]==='R'){c=ke(id)?BLUE:ORG;bg=ke(id)?BLUEBG:ORGBG}
-    rect(x,y,w-1,h,a?c:bg);txt(l,x+(w-1)/2,y+h/2,l.length>2?2.7:3,a?'#fff':c,700,'center');links.push([x,y,w-1,h,id])}
   line(10,23.5,200,23.5,NAVY,.45);
 }
 function oxMark(cx,cy,v){
@@ -217,8 +221,8 @@ function table(){
       if(t)oxMark(x0+90,yy+RH/2,D.ox[page][i]);else rect(x0+89,yy+RH/2-2,4,4,null,GRID,.25)}
   });
   line(105,TOP,105,rowY(ROWS),NAVY,.6);
-  txt(page==='study'?'펜슬로 쓰고, 다 쓰면 [저장 → R1~R10 복사]  ·  탭 이동·O/X는 손가락으로  ·  # 칸 = 마지막 라운드 결과 (빨강 X · 파랑 O)':
-    `# 칸 = 이전 라운드 결과  ·  펜슬로 답 쓰기  ·  손가락으로 '공부' 탭 눌러 확인 → O/X 칸 탭  ·  틀린 건 빨간 펜으로`,10,290.5,2.6,SOFT);
+  txt(page==='study'?'펜슬로 쓰고, 다 쓰면 [저장 → R1~R10 복사]  ·  # 칸 = 마지막 라운드 결과 (빨강 X · 파랑 O)':
+    `# 칸 = 이전 라운드 결과  ·  답 쓰고 위의 '공부' 버튼으로 확인 → O/X 칸을 톡 누르기  ·  틀린 건 빨간 펜으로`,10,290.5,2.6,SOFT);
 }
 function ink(s,dx){dx=dx||0;const p=s.p,n=p.length/2;ctx.strokeStyle=s.c;ctx.lineWidth=s.w*k;ctx.lineCap=ctx.lineJoin='round';ctx.beginPath();
   const X=i=>(p[2*i]+dx)*k,Y=i=>p[2*i+1]*k;ctx.moveTo(X(0),Y(0));
@@ -237,41 +241,39 @@ const changed=()=>{if(page==='study'){D.dirty=true;ui()}persist()};
 function pt(e){const r=cv.getBoundingClientRect();return[+((e.clientX-r.left)/r.width*PW).toFixed(1),+((e.clientY-r.top)/r.height*PH).toFixed(1)]}
 function erase(x,y){const a=D.pages[page],b=a.filter(s=>{for(let i=0;i<s.p.length;i+=2)if(Math.hypot(s.p[i]-x,s.p[i+1]-y)<2)return false;return true});if(b.length!==a.length){D.pages[page]=b;changed();draw()}}
 function oxHit(x,y){if(!isTest(page)||y<rowY(0)||y>=rowY(ROWS))return-1;for(let h=0;h<2;h++)if(x>=HX[h]+85&&x<HX[h]+95)return h*20+Math.floor((y-rowY(0))/RH);return-1}
+// paper: pencil (or mouse) writes. The only thing a tap does on the paper is O/X, in the O/X column.
 let penUntil=0,tap=null;
-function action(x,y){
-  const hit=links.find(([lx,ly,w,h])=>x>=lx&&x<=lx+w&&y>=ly&&y<=ly+h);if(hit){go(hit[4]);return true}
-  const oi=oxHit(x,y);if(oi>=0){snap();const o=D.ox[page],v=o[oi];if(!v)o[oi]='O';else if(v==='O')o[oi]='X';else delete o[oi];persist();draw();return true}
-  return false}
+function toggleOX(oi){snap();const o=D.ox[page],v=o[oi];if(!v)o[oi]='O';else if(v==='O')o[oi]='X';else delete o[oi];persist();draw()}
 function startStroke(e,x,y){cv.setPointerCapture(e.pointerId);snap();
   if(tool==='eraser'){cur={erasing:true,id:e.pointerId};erase(x,y);return}
   cur={c:pen,w:.45,p:[x,y],id:e.pointerId};draw()}
 cv.addEventListener('pointerdown',e=>{
-  e.preventDefault();const[x,y]=pt(e);
-  if(e.pointerType==='pen'){penUntil=Infinity;tap=null;if(!cur)startStroke(e,x,y);return}          // pencil: writing only
-  if(e.pointerType==='touch'){
-    if(Date.now()<penUntil)return;                                                                 // palm while writing
-    if(prefs.finger){if(!action(x,y)&&!cur)startStroke(e,x,y);return}
-    tap={id:e.pointerId,x,y,t:Date.now()};return}                                                  // finger: taps only
-  if(!action(x,y)&&!cur)startStroke(e,x,y)});                                                       // mouse: both
+  e.preventDefault();const[x,y]=pt(e),oi=oxHit(x,y);
+  if(e.pointerType==='touch'&&Date.now()<penUntil)return;                 // palm while writing
+  if(oi>=0){tap={id:e.pointerId,x,y,t:Date.now(),oi};return}               // O/X column: tap only, no ink
+  if(e.pointerType==='touch'){return}                                       // finger never writes
+  if(!cur)startStroke(e,x,y)});
 cv.addEventListener('pointermove',e=>{
   if(tap&&e.pointerId===tap.id){const[x,y]=pt(e);if(Math.hypot(x-tap.x,y-tap.y)>3)tap=null}
   if(!cur||e.pointerId!==cur.id)return;const evs=e.getCoalescedEvents?e.getCoalescedEvents():[e];
   if(cur.erasing){evs.forEach(v=>erase(...pt(v)));return}
   evs.forEach(v=>{const[x,y]=pt(v),p=cur.p;if(Math.hypot(x-p[p.length-2],y-p[p.length-1])>=.15)p.push(x,y)});draw()});
 const end=e=>{
+  if(tap&&e.pointerId===tap.id){const t=tap;tap=null;if(e.type==='pointerup'&&Date.now()-t.t<500)toggleOX(t.oi)}
   if(e.pointerType==='pen')penUntil=Date.now()+600;
-  if(tap&&e.pointerId===tap.id){const t=tap;tap=null;if(e.type==='pointerup'&&Date.now()-t.t<450&&Date.now()>=penUntil)action(t.x,t.y)}
   if(!cur||e.pointerId!==cur.id)return;if(cur.p){D.pages[page].push(cur);changed()}cur=null;draw()};
 cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);
 ['touchstart','touchmove'].forEach(t=>$('dayv').addEventListener(t,e=>{if(e.target===cv||e.touches.length>1)e.preventDefault()},{passive:false}));
 ['gesturestart','gesturechange'].forEach(t=>document.addEventListener(t,e=>e.preventDefault()));
-document.addEventListener('dblclick',e=>e.preventDefault(),{passive:false});
+
+/* ---------- page tabs (real buttons: finger or pencil) ---------- */
+$('tabs').innerHTML=PAGES.map(id=>`<button data-p="${id}" class="${id==='study'?'s':ke(id)?'k':'e'}">${id==='study'?'공부':id}</button>`).join('');
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&b.dataset.p!==page)go(b.dataset.p)});
 
 /* ---------- toolbar ---------- */
 $('pens').innerHTML=PENS.map(([c,n],i)=>`<button class="dot${i?'':' on'}" data-c="${c}" aria-label="${n} 펜"><i style="background:${c}"></i></button>`).join('');
 $('pens').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;pen=b.dataset.c;tool='pen';$('eraser').classList.remove('on');$('pens').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b))});
 $('eraser').addEventListener('click',()=>{tool=tool==='eraser'?'pen':'eraser';$('eraser').classList.toggle('on',tool==='eraser')});
-$('finger').addEventListener('click',()=>{prefs.finger=!prefs.finger;savePrefs();ui();toast(prefs.finger?'손가락으로도 써져요. 탭·O/X는 그대로 손가락으로.':'애플펜슬로만 써요. 손가락은 탭·O/X 누르기 전용.')});
 $('undo').addEventListener('click',()=>{const h=hist[page];if(!h||!h.length)return;const v=JSON.parse(h.pop());D.pages[page]=v.it;D.ox[page]=v.ox||{};changed();draw()});
 $('save').addEventListener('click',()=>{D.saved=JSON.parse(JSON.stringify(D.pages.study));D.dirty=false;persist();ui();toast('저장했어요. R1~R10 첫 열에 복사됐어요.')});
 let armed=0;$('clear').addEventListener('click',()=>{const b=$('clear');if(!armed){armed=1;b.textContent='한 번 더 누르면 비워요';setTimeout(()=>{armed=0;b.textContent='이 페이지 비우기'},2500);return}
@@ -283,7 +285,7 @@ function ui(){
   if(!D)return;const st=page==='study',sv=$('save');
   sv.classList.toggle('hidden',!st);
   const ok=D.saved&&!D.dirty;sv.textContent=ok?'저장됨 ✓':'저장 → R1~R10 복사';sv.classList.toggle('on',!!ok);sv.classList.toggle('need',!!(D.saved&&D.dirty));
-  $('finger').classList.toggle('on',prefs.finger);
+  $('tabs').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.p===page));
   $('dtitle').textContent='Day '+day;
 }
 
