@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>VOCA 30</title>
 <meta name="description" content="손글씨 영단어장 · Day 30 · 라운드 시험지">
 <meta name="theme-color" content="#2F3A4A">
@@ -40,22 +40,25 @@ button.on{background:var(--ink);color:var(--bar);border-color:var(--ink)}
 .row{display:flex;flex-wrap:wrap;gap:8px}
 .install{background:var(--tile);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:20px}
 
-/* day */
-.top{position:sticky;top:0;z-index:5;background:var(--bar);border-bottom:1px solid var(--line);padding:calc(env(safe-area-inset-top) + 8px) max(2vw,10px) 8px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-.top h2{font-size:16px;margin:0 6px;white-space:nowrap}
-.grp{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
-.sep{width:1px;height:28px;background:var(--line);margin:0 3px}
-.dot{width:42px;padding:0;justify-content:center}
+/* day: fixed full screen so nothing scrolls or wobbles while writing */
+body.locked{position:fixed;inset:0;overflow:hidden;overscroll-behavior:none;touch-action:none}
+#dayv{position:fixed;inset:0;display:flex;flex-direction:column;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.top{flex:none;background:var(--bar);border-bottom:1px solid var(--line);padding:calc(env(safe-area-inset-top) + 6px) calc(env(safe-area-inset-right) + 10px) 6px calc(env(safe-area-inset-left) + 10px);display:flex;flex-wrap:nowrap;gap:6px;align-items:center;overflow-x:auto;scrollbar-width:none}
+.top::-webkit-scrollbar{display:none}
+.top>*{flex:none}
+.top h2{font-size:16px;margin:0 4px;white-space:nowrap}
+.top button{min-height:40px;padding:0 11px;white-space:nowrap}
+.sp{flex:1 1 0}
+.sep{width:1px;height:26px;background:var(--line);margin:0 2px}
+.dot{width:40px;padding:0!important;justify-content:center}
 .dot i{width:18px;height:18px;border-radius:50%;display:block}
 .dot.on{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink)}
 .act{border-color:var(--blue);color:var(--blue);font-weight:700}
 .act.on{background:var(--blue);color:#fff}
-.hint{max-width:880px;margin:12px auto 0;padding:0 12px;color:var(--soft);font-size:14px}
-.hint b{color:var(--ink)}
-.wrap{max-width:880px;margin:10px auto 0;padding:0 12px calc(env(safe-area-inset-bottom) + 40px)}
-.paper{position:relative;width:100%;aspect-ratio:210/297;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.12),0 8px 30px rgba(0,0,0,.12);border-radius:3px}
+.act.need::after{content:"";width:7px;height:7px;border-radius:50%;background:var(--red)}
+.stage{flex:1 1 auto;position:relative;display:grid;place-items:center;padding:10px 10px calc(env(safe-area-inset-bottom) + 10px);overflow:hidden}
+.paper{position:relative;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.12),0 8px 30px rgba(0,0,0,.12);border-radius:3px}
 .paper canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
-.paper.pencil canvas{touch-action:pan-x pan-y pinch-zoom}
 .toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 24px);transform:translateX(-50%);background:var(--ink);color:var(--bar);padding:10px 16px;border-radius:12px;font-size:14px;z-index:9;opacity:0;pointer-events:none;transition:opacity .2s}
 .toast.show{opacity:1}
 </style>
@@ -81,16 +84,16 @@ button.on{background:var(--ink);color:var(--bar);border-color:var(--ink)}
   <div class="top">
     <button id="back">← 목차</button>
     <h2 id="dtitle">Day 1</h2>
-    <div class="grp" id="pens"></div>
+    <span class="sep"></span>
+    <div class="grp" id="pens" style="display:flex;gap:4px"></div>
     <button id="eraser">지우개</button>
     <button id="undo">↶ 실행취소</button>
-    <button id="pencil" title="애플펜슬로만 쓰고, 손가락은 스크롤·확대">펜슬 전용</button>
-    <span class="sep"></span>
-    <button id="save" class="act">저장 → R1~R10에 복사</button>
-    <button id="clear">이 페이지 비우기</button>
+    <span class="sp"></span>
+    <button id="save" class="act">저장 → R1~R10 복사</button>
+    <button id="clear">비우기</button>
+    <button id="finger" title="애플펜슬이 없을 때 손가락으로 쓰기">손가락 필기</button>
   </div>
-  <p class="hint" id="hint"></p>
-  <div class="wrap"><div class="paper" id="paper"><canvas id="cv"></canvas></div></div>
+  <div class="stage" id="stage"><div class="paper" id="paper"><canvas id="cv"></canvas></div></div>
 </section>
 <div class="toast" id="toast"></div>
 
@@ -104,7 +107,7 @@ const STUDY=[['#',7],['English',40],['뜻',40],['완료',8]];
 const TEST=[['#',7],['문제',40],['답',38],['O/X',10]];
 const PAGES=['study',...Array.from({length:NR},(_,i)=>'R'+(i+1))];
 const isTest=p=>p[0]==='R',rnum=p=>+p.slice(1),ke=p=>rnum(p)%2===1;
-const PENS=[['#1F2328','검정'],['#2E6BD6','파랑'],['#E0342B','빨강'],['#1E9E5A','초록']];
+const PENS=[['#1F2328','검정'],['#E0342B','빨강']];
 const $=id=>document.getElementById(id);
 
 /* ---------- storage (IndexedDB, this device only) ---------- */
@@ -116,7 +119,7 @@ async function get(store,key){const d=await idb();return new Promise((res,rej)=>
 async function put(store,key,val){const d=await idb();return new Promise((res,rej)=>{const t=d.transaction(store,'readwrite');t.objectStore(store).put(val,key);t.oncomplete=()=>res();t.onerror=()=>rej(t.error)})}
 async function all(store){const d=await idb();return new Promise((res,rej)=>{const out={},q=d.transaction(store).objectStore(store).openCursor();q.onsuccess=()=>{const c=q.result;if(c){out[c.key]=c.value;c.continue()}else res(out)};q.onerror=()=>rej(q.error)})}
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
-let prefs={pencil:false};try{prefs=Object.assign(prefs,JSON.parse(localStorage.getItem('voca30-prefs')||'{}'))}catch(e){}
+let prefs={finger:false};try{prefs=Object.assign(prefs,JSON.parse(localStorage.getItem('voca30-prefs')||'{}'))}catch(e){}
 const savePrefs=()=>{try{localStorage.setItem('voca30-prefs',JSON.stringify(prefs))}catch(e){}};
 
 const blank=()=>{const pages={},ox={};PAGES.forEach(p=>{pages[p]=[];ox[p]={}});return{pages,ox,saved:null,dirty:false}};
@@ -154,6 +157,9 @@ $('imp').addEventListener('change',async e=>{const f=e.target.files[0];e.target.
 
 /* ---------- canvas page ---------- */
 const cv=$('cv'),ctx=cv.getContext('2d');let k=1,cur=null,links=[],pen=PENS[0][0],tool='pen';
+function fit(){const st=$('stage'),cs=getComputedStyle(st);const aw=st.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight),ah=st.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom);if(aw<=0||ah<=0)return;
+  let w=Math.min(aw,ah*PW/PH);w=Math.floor(w);const pp=$('paper');pp.style.width=w+'px';pp.style.height=Math.floor(w*PH/PW)+'px'}
+const ro2=new ResizeObserver(fit);ro2.observe($('stage'));
 function size(){const r=cv.getBoundingClientRect();if(!r.width)return;const d=Math.min(devicePixelRatio||1,3);cv.width=Math.round(r.width*d);cv.height=Math.round(r.height*d);k=cv.width/PW;draw()}
 const ro=new ResizeObserver(size);ro.observe(cv);
 function txt(s,x,y,sz,col,wt,al){ctx.font=`${wt||400} ${sz*k}px ${FONT}`;ctx.fillStyle=col;ctx.textAlign=al||'left';ctx.textBaseline='middle';ctx.fillText(s,x*k,y*k)}
@@ -198,8 +204,8 @@ function table(){
       if(t)oxMark(x0+90,yy+RH/2,D.ox[page][i]);else rect(x0+89,yy+RH/2-2,4,4,null,GRID,.25)}
   });
   line(105,TOP,105,rowY(ROWS),NAVY,.6);
-  txt(page==='study'?'다 쓰면 위의 [저장 → R1~R10에 복사]  ·  # 칸이 빨가면 시험에서 틀린 적 있는 단어 (×횟수)':
-    `${k2?'뜻':'English'} 칸은 공부 페이지에서 자동 복사  ·  답 쓰고 '공부' 탭에서 확인 → O/X 칸 누르기  ·  틀린 건 빨간 펜으로`,10,290.5,2.6,SOFT);
+  txt(page==='study'?'펜슬로 쓰고, 다 쓰면 [저장 → R1~R10 복사]  ·  탭 이동·O/X는 손가락으로  ·  # 칸이 빨가면 틀린 적 있는 단어 (×횟수)':
+    `${k2?'뜻':'English'} 칸은 자동 복사  ·  펜슬로 답 쓰기  ·  손가락으로 '공부' 탭 눌러 확인 → O/X 칸 탭  ·  틀린 건 빨간 펜으로`,10,290.5,2.6,SOFT);
 }
 function ink(s,dx){dx=dx||0;const p=s.p,n=p.length/2;ctx.strokeStyle=s.c;ctx.lineWidth=s.w*k;ctx.lineCap=ctx.lineJoin='round';ctx.beginPath();
   const X=i=>(p[2*i]+dx)*k,Y=i=>p[2*i+1]*k;ctx.moveTo(X(0),Y(0));
@@ -218,28 +224,41 @@ const changed=()=>{if(page==='study'){D.dirty=true;ui()}persist()};
 function pt(e){const r=cv.getBoundingClientRect();return[+((e.clientX-r.left)/r.width*PW).toFixed(1),+((e.clientY-r.top)/r.height*PH).toFixed(1)]}
 function erase(x,y){const a=D.pages[page],b=a.filter(s=>{for(let i=0;i<s.p.length;i+=2)if(Math.hypot(s.p[i]-x,s.p[i+1]-y)<2)return false;return true});if(b.length!==a.length){D.pages[page]=b;changed();draw()}}
 function oxHit(x,y){if(!isTest(page)||y<rowY(0)||y>=rowY(ROWS))return-1;for(let h=0;h<2;h++)if(x>=HX[h]+85&&x<HX[h]+95)return h*20+Math.floor((y-rowY(0))/RH);return-1}
+let penUntil=0,tap=null;
+function action(x,y){
+  const hit=links.find(([lx,ly,w,h])=>x>=lx&&x<=lx+w&&y>=ly&&y<=ly+h);if(hit){go(hit[4]);return true}
+  const oi=oxHit(x,y);if(oi>=0){snap();const o=D.ox[page],v=o[oi];if(!v)o[oi]='O';else if(v==='O')o[oi]='X';else delete o[oi];persist();draw();return true}
+  return false}
+function startStroke(e,x,y){cv.setPointerCapture(e.pointerId);snap();
+  if(tool==='eraser'){cur={erasing:true,id:e.pointerId};erase(x,y);return}
+  cur={c:pen,w:.45,p:[x,y],id:e.pointerId};draw()}
 cv.addEventListener('pointerdown',e=>{
-  if(e.pointerType==='pen'&&!prefs.pencil){prefs.pencil=true;savePrefs();ui();toast('애플펜슬을 감지해서 펜슬 전용을 켰어요. 손가락은 스크롤·확대용이에요.')}
-  const[x,y]=pt(e);
-  const hit=links.find(([lx,ly,w,h])=>x>=lx&&x<=lx+w&&y>=ly&&y<=ly+h);if(hit){go(hit[4]);return}
-  const oi=oxHit(x,y);
-  if(oi>=0&&tool==='pen'){snap();const o=D.ox[page],v=o[oi];if(!v)o[oi]='O';else if(v==='O')o[oi]='X';else delete o[oi];persist();draw();return}
-  if(prefs.pencil&&e.pointerType==='touch')return;
-  e.preventDefault();cv.setPointerCapture(e.pointerId);snap();
-  if(tool==='eraser'){cur={erasing:true};erase(x,y);return}
-  cur={c:pen,w:.45,p:[x,y]};draw()});
-cv.addEventListener('pointermove',e=>{if(!cur)return;const evs=e.getCoalescedEvents?e.getCoalescedEvents():[e];
+  e.preventDefault();const[x,y]=pt(e);
+  if(e.pointerType==='pen'){penUntil=Infinity;tap=null;if(!cur)startStroke(e,x,y);return}          // pencil: writing only
+  if(e.pointerType==='touch'){
+    if(Date.now()<penUntil)return;                                                                 // palm while writing
+    if(prefs.finger){if(!action(x,y)&&!cur)startStroke(e,x,y);return}
+    tap={id:e.pointerId,x,y,t:Date.now()};return}                                                  // finger: taps only
+  if(!action(x,y)&&!cur)startStroke(e,x,y)});                                                       // mouse: both
+cv.addEventListener('pointermove',e=>{
+  if(tap&&e.pointerId===tap.id){const[x,y]=pt(e);if(Math.hypot(x-tap.x,y-tap.y)>3)tap=null}
+  if(!cur||e.pointerId!==cur.id)return;const evs=e.getCoalescedEvents?e.getCoalescedEvents():[e];
   if(cur.erasing){evs.forEach(v=>erase(...pt(v)));return}
   evs.forEach(v=>{const[x,y]=pt(v),p=cur.p;if(Math.hypot(x-p[p.length-2],y-p[p.length-1])>=.15)p.push(x,y)});draw()});
-const end=()=>{if(!cur)return;if(cur.p){D.pages[page].push(cur);changed()}cur=null;draw()};
+const end=e=>{
+  if(e.pointerType==='pen')penUntil=Date.now()+600;
+  if(tap&&e.pointerId===tap.id){const t=tap;tap=null;if(e.type==='pointerup'&&Date.now()-t.t<450&&Date.now()>=penUntil)action(t.x,t.y)}
+  if(!cur||e.pointerId!==cur.id)return;if(cur.p){D.pages[page].push(cur);changed()}cur=null;draw()};
 cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);
-cv.addEventListener('touchstart',e=>{if(!prefs.pencil)e.preventDefault()},{passive:false});
+['touchstart','touchmove'].forEach(t=>$('dayv').addEventListener(t,e=>{if(e.target===cv||e.touches.length>1)e.preventDefault()},{passive:false}));
+['gesturestart','gesturechange'].forEach(t=>document.addEventListener(t,e=>e.preventDefault()));
+document.addEventListener('dblclick',e=>e.preventDefault(),{passive:false});
 
 /* ---------- toolbar ---------- */
 $('pens').innerHTML=PENS.map(([c,n],i)=>`<button class="dot${i?'':' on'}" data-c="${c}" aria-label="${n} 펜"><i style="background:${c}"></i></button>`).join('');
 $('pens').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;pen=b.dataset.c;tool='pen';$('eraser').classList.remove('on');$('pens').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b))});
 $('eraser').addEventListener('click',()=>{tool=tool==='eraser'?'pen':'eraser';$('eraser').classList.toggle('on',tool==='eraser')});
-$('pencil').addEventListener('click',()=>{prefs.pencil=!prefs.pencil;savePrefs();ui()});
+$('finger').addEventListener('click',()=>{prefs.finger=!prefs.finger;savePrefs();ui();toast(prefs.finger?'손가락으로도 써져요. 탭·O/X는 그대로 손가락으로.':'애플펜슬로만 써요. 손가락은 탭·O/X 누르기 전용.')});
 $('undo').addEventListener('click',()=>{const h=hist[page];if(!h||!h.length)return;const v=JSON.parse(h.pop());D.pages[page]=v.it;D.ox[page]=v.ox||{};changed();draw()});
 $('save').addEventListener('click',()=>{D.saved=JSON.parse(JSON.stringify(D.pages.study));D.dirty=false;persist();ui();toast('저장했어요. R1~R10 첫 열에 복사됐어요.')});
 let armed=0;$('clear').addEventListener('click',()=>{const b=$('clear');if(!armed){armed=1;b.textContent='한 번 더 누르면 비워요';setTimeout(()=>{armed=0;b.textContent='이 페이지 비우기'},2500);return}
@@ -250,21 +269,18 @@ let tt;function toast(m){const t=$('toast');t.textContent=m;t.classList.add('sho
 function ui(){
   if(!D)return;const st=page==='study',sv=$('save');
   sv.classList.toggle('hidden',!st);
-  const ok=D.saved&&!D.dirty;sv.textContent=ok?'저장됨 ✓':'저장 → R1~R10에 복사';sv.classList.toggle('on',!!ok);
-  $('pencil').classList.toggle('on',prefs.pencil);$('paper').classList.toggle('pencil',prefs.pencil);
+  const ok=D.saved&&!D.dirty;sv.textContent=ok?'저장됨 ✓':'저장 → R1~R10 복사';sv.classList.toggle('on',!!ok);sv.classList.toggle('need',!!(D.saved&&D.dirty));
+  $('finger').classList.toggle('on',prefs.finger);
   $('dtitle').textContent='Day '+day;
-  const warn=D.dirty&&D.saved?' <b>· 공부 페이지에 저장 안 한 변경이 있어요</b>':'';
-  $('hint').innerHTML=st?'<b>공부</b> · English와 뜻을 쓰고 <b>저장</b>을 누르면 R1~R10 첫 열에 그대로 복사돼요.'+warn:
-    `<b>R${rnum(page)} ${ke(page)?'한→영':'영→한'}</b> · ${ke(page)?'뜻':'English'}은 이미 적혀 있어요. ${ke(page)?'영어를':'뜻을'} 쓰고 <b>공부</b> 탭에서 확인한 뒤 O/X 칸을 눌러요.`+warn;
 }
 
 /* ---------- routing: #home, #d5, #d5-R3 ---------- */
 async function route(){
   const m=location.hash.match(/^#d(\d+)(?:-(R\d+|study))?$/);
-  if(!m||+m[1]<1||+m[1]>DAYS){await flush();D=null;day=0;$('dayv').classList.add('hidden');$('home').classList.remove('hidden');renderHome();return}
+  if(!m||+m[1]<1||+m[1]>DAYS){await flush();D=null;day=0;$('dayv').classList.add('hidden');document.body.classList.remove('locked');$('home').classList.remove('hidden');renderHome();return}
   const n=+m[1],p=m[2]&&PAGES.includes(m[2])?m[2]:'study';
   if(n!==day){await flush();let d=null;try{d=await get('days',n)}catch(e){}D=d||blank();PAGES.forEach(q=>{D.pages[q]=D.pages[q]||[];D.ox[q]=D.ox[q]||{}});day=n;hist={}}
-  page=p;$('home').classList.add('hidden');$('dayv').classList.remove('hidden');ui();size();window.scrollTo({top:0});
+  page=p;$('home').classList.add('hidden');$('dayv').classList.remove('hidden');document.body.classList.add('locked');ui();fit();size();
 }
 function go(p){location.hash=`d${day}${p==='study'?'':'-'+p}`}
 window.addEventListener('hashchange',route);
