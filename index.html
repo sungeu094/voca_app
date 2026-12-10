@@ -55,6 +55,8 @@ body.locked{position:fixed;inset:0;overflow:hidden;overscroll-behavior:none;touc
 .dot.on{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink)}
 .act{border-color:var(--blue);color:var(--blue);font-weight:700}
 .act.on{background:var(--blue);color:#fff}
+.nav{font-weight:700;min-width:84px;justify-content:center}
+.nav:disabled{opacity:.35}
 .act.need::after{content:"";width:7px;height:7px;border-radius:50%;background:var(--red)}
 .tabs{flex:none;display:flex;gap:6px;padding:8px calc(env(safe-area-inset-right) + 10px) 0 calc(env(safe-area-inset-left) + 10px);overflow-x:auto;scrollbar-width:none;justify-content:center}
 .tabs::-webkit-scrollbar{display:none}
@@ -105,6 +107,9 @@ body.locked{position:fixed;inset:0;overflow:hidden;overscroll-behavior:none;touc
     <span class="sp"></span>
     <button id="save" class="act">저장 → R1~R10 복사</button>
     <button id="clear">비우기</button>
+    <span class="sep"></span>
+    <button id="prev" class="nav">◀ 이전</button>
+    <button id="next" class="nav">다음 ▶</button>
   </div>
   <nav class="tabs" id="tabs"></nav>
   <div class="stage" id="stage"><div class="paper" id="paper"><canvas id="cv"></canvas></div></div>
@@ -241,7 +246,7 @@ const changed=()=>{if(page==='study'){D.dirty=true;ui()}persist()};
 function pt(e){const r=cv.getBoundingClientRect();return[+((e.clientX-r.left)/r.width*PW).toFixed(1),+((e.clientY-r.top)/r.height*PH).toFixed(1)]}
 function erase(x,y){const a=D.pages[page],b=a.filter(s=>{for(let i=0;i<s.p.length;i+=2)if(Math.hypot(s.p[i]-x,s.p[i+1]-y)<2)return false;return true});if(b.length!==a.length){D.pages[page]=b;changed();draw()}}
 function oxHit(x,y){if(!isTest(page)||y<rowY(0)||y>=rowY(ROWS))return-1;for(let h=0;h<2;h++)if(x>=HX[h]+85&&x<HX[h]+95)return h*20+Math.floor((y-rowY(0))/RH);return-1}
-// paper: pencil (or mouse) writes. The only thing a tap does on the paper is O/X, in the O/X column.
+// paper: pencil, finger or mouse all write. A short tap in the O/X column marks O/X.
 let penUntil=0,tap=null;
 function toggleOX(oi){snap();const o=D.ox[page],v=o[oi];if(!v)o[oi]='O';else if(v==='O')o[oi]='X';else delete o[oi];persist();draw()}
 function startStroke(e,x,y){cv.setPointerCapture(e.pointerId);snap();
@@ -251,7 +256,6 @@ cv.addEventListener('pointerdown',e=>{
   e.preventDefault();const[x,y]=pt(e),oi=oxHit(x,y);
   if(e.pointerType==='touch'&&Date.now()<penUntil)return;                 // palm while writing
   if(oi>=0){tap={id:e.pointerId,x,y,t:Date.now(),oi};return}               // O/X column: tap only, no ink
-  if(e.pointerType==='touch'){return}                                       // finger never writes
   if(!cur)startStroke(e,x,y)});
 cv.addEventListener('pointermove',e=>{
   if(tap&&e.pointerId===tap.id){const[x,y]=pt(e);if(Math.hypot(x-tap.x,y-tap.y)>3)tap=null}
@@ -265,6 +269,10 @@ const end=e=>{
 cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);
 ['touchstart','touchmove'].forEach(t=>$('dayv').addEventListener(t,e=>{if(e.target===cv||e.touches.length>1)e.preventDefault()},{passive:false}));
 ['gesturestart','gesturechange'].forEach(t=>document.addEventListener(t,e=>e.preventDefault()));
+
+/* ---------- page turn: 공부 → R1 → … → R10 ---------- */
+function turn(d){const i=PAGES.indexOf(page)+d;if(i>=0&&i<PAGES.length)go(PAGES[i])}
+$('prev').addEventListener('click',()=>turn(-1));$('next').addEventListener('click',()=>turn(1));
 
 /* ---------- page tabs (real buttons: finger or pencil) ---------- */
 $('tabs').innerHTML=PAGES.map(id=>`<button data-p="${id}" class="${id==='study'?'s':ke(id)?'k':'e'}">${id==='study'?'공부':id}</button>`).join('');
@@ -285,6 +293,7 @@ function ui(){
   if(!D)return;const st=page==='study',sv=$('save');
   sv.classList.toggle('hidden',!st);
   const ok=D.saved&&!D.dirty;sv.textContent=ok?'저장됨 ✓':'저장 → R1~R10 복사';sv.classList.toggle('on',!!ok);sv.classList.toggle('need',!!(D.saved&&D.dirty));
+  const pi=PAGES.indexOf(page);$('prev').disabled=pi<=0;$('next').disabled=pi>=PAGES.length-1;
   $('tabs').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.p===page));
   $('dtitle').textContent='Day '+day;
 }
