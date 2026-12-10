@@ -78,6 +78,11 @@ body.locked{position:fixed;inset:0;overflow:hidden;overscroll-behavior:none;touc
       <label class="btn">백업 불러오기<input type="file" id="imp" accept=".json,application/json" hidden></label>
     </div>
   </section>
+  <section class="sec">
+    <h2>전체 초기화</h2>
+    <p>이 기기에 저장된 Day 1~30 기록(필기, 저장, O/X)을 전부 지워요. 되돌릴 수 없으니 필요하면 먼저 백업하세요.</p>
+    <button id="reset" style="border-color:var(--red);color:var(--red)">전체 초기화</button>
+  </section>
 </main>
 
 <section id="dayv" class="hidden">
@@ -154,6 +159,12 @@ $('imp').addEventListener('change',async e=>{const f=e.target.files[0];e.target.
   try{const data=JSON.parse(await f.text());if(data.app!=='voca30'||!data.days)throw new Error('VOCA 30 백업 파일이 아니에요');
     for(const[k,v]of Object.entries(data.days)){await put('days',+k,v);await put('meta',+k,summary(v))}
     toast('백업을 불러왔어요');renderHome()}catch(err){toast('불러오기 실패: '+err.message)}});
+
+let rArm=0;$('reset').addEventListener('click',async()=>{const b=$('reset');
+  if(!rArm){rArm=1;b.textContent='정말 다 지울까요? 한 번 더 누르면 삭제';setTimeout(()=>{rArm=0;b.textContent='전체 초기화'},4000);return}
+  rArm=0;b.textContent='전체 초기화';
+  try{const d=await idb();await new Promise((res,rej)=>{const t=d.transaction(['days','meta'],'readwrite');t.objectStore('days').clear();t.objectStore('meta').clear();t.oncomplete=res;t.onerror=()=>rej(t.error)});
+    toast('모든 기록을 지웠어요');renderHome()}catch(e){toast('초기화 실패: '+e.message)}});
 
 /* ---------- canvas page ---------- */
 const cv=$('cv'),ctx=cv.getContext('2d');let k=1,cur=null,links=[],pen=PENS[0][0],tool='pen';
