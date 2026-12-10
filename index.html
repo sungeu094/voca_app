@@ -166,7 +166,9 @@ function txt(s,x,y,sz,col,wt,al){ctx.font=`${wt||400} ${sz*k}px ${FONT}`;ctx.fil
 function rect(x,y,w,h,fill,stroke,lw){ctx.beginPath();ctx.rect(x*k,y*k,w*k,h*k);if(fill){ctx.fillStyle=fill;ctx.fill()}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=(lw||.25)*k;ctx.stroke()}}
 function line(x1,y1,x2,y2,c,lw){ctx.beginPath();ctx.moveTo(x1*k,y1*k);ctx.lineTo(x2*k,y2*k);ctx.strokeStyle=c;ctx.lineWidth=lw*k;ctx.stroke()}
 const rowY=r=>TOP+HH+r*RH;
-function xCount(i,n){let c=0;for(let r=1;r<n;r++)if(D.ox['R'+r][i]==='X')c++;return c}
+// result shown in the # cell: only the round right before this one (study page: the latest marked round)
+function prevMark(i,n){if(n<=NR){return n>1?D.ox['R'+(n-1)][i]||null:null}
+  for(let r=NR;r>=1;r--){const v=D.ox['R'+r][i];if(v)return v}return null}
 
 function header(){
   const dd=String(day).padStart(2,'0');
@@ -187,8 +189,8 @@ function oxMark(cx,cy,v){
 function table(){
   const t=isTest(page),cols=t?TEST:STUDY,k2=t&&ke(page),n=t?rnum(page):NR+1;
   HX.forEach((x0,hi)=>{
-    for(let r=0;r<ROWS;r++){const i=hi*20+r,c=xCount(i,n);
-      if(c)rect(x0,rowY(r),7,RH,`rgba(217,59,48,${Math.min(.18+.14*(c-1),.6)})`);
+    for(let r=0;r<ROWS;r++){const i=hi*20+r,m=prevMark(i,n);
+      if(m)rect(x0,rowY(r),7,RH,m==='X'?'rgba(217,59,48,.24)':'rgba(61,111,182,.16)');
       if(t&&D.ox[page][i]==='X')rect(x0+85,rowY(r),10,RH,'#FDECEA')}
     let x=x0;
     cols.forEach(([lab,w],ci)=>{let bg=BASE,c=NAVY,l=lab;
@@ -198,14 +200,14 @@ function table(){
     for(let r=0;r<=ROWS;r++)line(x0,rowY(r),x0+95,rowY(r),GRID,.2);
     line(x0,TOP,x0+95,TOP,GRID,.2);
     x=x0;[0,...cols.map(c=>c[1])].forEach((w,i)=>{x+=w;const th=(!t&&i===1)||(t&&i===2);line(x,TOP,x,rowY(ROWS),th?NAVY:GRID,th?.5:.2)});
-    for(let r=0;r<ROWS;r++){const i=hi*20+r,yy=rowY(r),c=xCount(i,n);
-      txt(String((day-1)*40+i+1),x0+3.5,yy+RH/2-(c?1.2:0),2.5,c?RED:SOFT,c?700:400,'center');
-      if(c)txt('×'+c,x0+3.5,yy+RH/2+2.3,2.1,RED,700,'center');
+    for(let r=0;r<ROWS;r++){const i=hi*20+r,yy=rowY(r),m=prevMark(i,n),mc=m==='X'?RED:BLUE;
+      txt(String((day-1)*40+i+1),x0+3.5,yy+RH/2-(m?1.4:0),2.5,m?mc:SOFT,m?700:400,'center');
+      if(m)txt(m,x0+3.5,yy+RH/2+2.4,2.4,mc,700,'center');
       if(t)oxMark(x0+90,yy+RH/2,D.ox[page][i]);else rect(x0+89,yy+RH/2-2,4,4,null,GRID,.25)}
   });
   line(105,TOP,105,rowY(ROWS),NAVY,.6);
-  txt(page==='study'?'펜슬로 쓰고, 다 쓰면 [저장 → R1~R10 복사]  ·  탭 이동·O/X는 손가락으로  ·  # 칸이 빨가면 틀린 적 있는 단어 (×횟수)':
-    `${k2?'뜻':'English'} 칸은 자동 복사  ·  펜슬로 답 쓰기  ·  손가락으로 '공부' 탭 눌러 확인 → O/X 칸 탭  ·  틀린 건 빨간 펜으로`,10,290.5,2.6,SOFT);
+  txt(page==='study'?'펜슬로 쓰고, 다 쓰면 [저장 → R1~R10 복사]  ·  탭 이동·O/X는 손가락으로  ·  # 칸 = 마지막 라운드 결과 (빨강 X · 파랑 O)':
+    `# 칸 = 이전 라운드 결과  ·  펜슬로 답 쓰기  ·  손가락으로 '공부' 탭 눌러 확인 → O/X 칸 탭  ·  틀린 건 빨간 펜으로`,10,290.5,2.6,SOFT);
 }
 function ink(s,dx){dx=dx||0;const p=s.p,n=p.length/2;ctx.strokeStyle=s.c;ctx.lineWidth=s.w*k;ctx.lineCap=ctx.lineJoin='round';ctx.beginPath();
   const X=i=>(p[2*i]+dx)*k,Y=i=>p[2*i+1]*k;ctx.moveTo(X(0),Y(0));
