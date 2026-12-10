@@ -43,7 +43,7 @@ button.on{background:var(--ink);color:var(--bar);border-color:var(--ink)}
 /* day: fixed full screen so nothing scrolls or wobbles while writing */
 body.locked{position:fixed;inset:0;overflow:hidden;overscroll-behavior:none;touch-action:none}
 #dayv{position:fixed;inset:0;display:flex;flex-direction:column;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-.top{flex:none;background:var(--bar);border-bottom:1px solid var(--line);padding:calc(env(safe-area-inset-top) + 6px) calc(env(safe-area-inset-right) + 10px) 6px calc(env(safe-area-inset-left) + 10px);display:flex;flex-wrap:nowrap;gap:6px;align-items:center;overflow-x:auto;scrollbar-width:none}
+.top{flex:none;background:var(--bar);border-bottom:1px solid var(--line);padding:calc(env(safe-area-inset-top) + 6px) calc(env(safe-area-inset-right) + 10px) 6px calc(env(safe-area-inset-left) + 10px);display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .top::-webkit-scrollbar{display:none}
 .top>*{flex:none}
 .top h2{font-size:16px;margin:0 4px;white-space:nowrap}
@@ -55,12 +55,14 @@ body.locked{position:fixed;inset:0;overflow:hidden;overscroll-behavior:none;touc
 .dot.on{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink)}
 .act{border-color:var(--blue);color:var(--blue);font-weight:700}
 .act.on{background:var(--blue);color:#fff}
-.nav{font-weight:700;min-width:84px;justify-content:center}
+.nav{font-weight:700;min-width:76px;justify-content:center;touch-action:manipulation}
 .nav:disabled{opacity:.35}
 .act.need::after{content:"";width:7px;height:7px;border-radius:50%;background:var(--red)}
-.tabs{flex:none;display:flex;gap:6px;padding:8px calc(env(safe-area-inset-right) + 10px) 0 calc(env(safe-area-inset-left) + 10px);overflow-x:auto;scrollbar-width:none;justify-content:center}
+.trow{flex:none;display:flex;gap:8px;align-items:center;padding:8px calc(env(safe-area-inset-right) + 10px) 0 calc(env(safe-area-inset-left) + 10px)}
+.trow .nav{flex:none;min-height:44px;background:var(--bar)}
+.tabs{flex:1 1 auto;display:flex;gap:5px;overflow-x:auto;scrollbar-width:none;justify-content:safe center}
 .tabs::-webkit-scrollbar{display:none}
-.tabs button{flex:none;min-width:50px;min-height:44px;padding:0 10px;font-weight:700;border-radius:10px;touch-action:manipulation}
+.tabs button{flex:none;min-width:44px;min-height:44px;padding:0 8px;font-weight:700;border-radius:10px;touch-action:manipulation}
 .tabs .s{color:var(--ink)}
 .tabs .k{color:var(--blue);border-color:#B9CCE8;background:light-dark(#E6EEF9,#1F2B3D)}
 .tabs .e{color:var(--org);border-color:#EFCB9F;background:light-dark(#FBEEDD,#3A2C1C)}
@@ -107,11 +109,12 @@ body.locked{position:fixed;inset:0;overflow:hidden;overscroll-behavior:none;touc
     <span class="sp"></span>
     <button id="save" class="act">저장 → R1~R10 복사</button>
     <button id="clear">비우기</button>
-    <span class="sep"></span>
-    <button id="prev" class="nav">◀ 이전</button>
-    <button id="next" class="nav">다음 ▶</button>
   </div>
-  <nav class="tabs" id="tabs"></nav>
+  <div class="trow">
+    <button id="prev" class="nav" aria-label="이전 페이지">◀ 이전</button>
+    <nav class="tabs" id="tabs"></nav>
+    <button id="next" class="nav" aria-label="다음 페이지">다음 ▶</button>
+  </div>
   <div class="stage" id="stage"><div class="paper" id="paper"><canvas id="cv"></canvas></div></div>
 </section>
 <div class="toast" id="toast"></div>
@@ -141,7 +144,7 @@ try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}ca
 let prefs={finger:false};try{prefs=Object.assign(prefs,JSON.parse(localStorage.getItem('voca30-prefs')||'{}'))}catch(e){}
 const savePrefs=()=>{try{localStorage.setItem('voca30-prefs',JSON.stringify(prefs))}catch(e){}};
 
-const blank=()=>{const pages={},ox={};PAGES.forEach(p=>{pages[p]=[];ox[p]={}});return{pages,ox,saved:null,dirty:false}};
+const blank=()=>{const pages={},ox={};PAGES.forEach(p=>{pages[p]=[];ox[p]={}});return{pages,ox,done:{},saved:null,dirty:false}};
 let D=null,day=0,page='study',hist={},timer=null;
 function summary(d){let done=0;for(let r=1;r<=NR;r++)if(Object.keys(d.ox['R'+r]||{}).length)done=r;
   let wrong=0;if(done){const o=d.ox['R'+done];wrong=Object.values(o).filter(v=>v==='X').length}
@@ -223,10 +226,12 @@ function table(){
     for(let r=0;r<ROWS;r++){const i=hi*20+r,yy=rowY(r),m=prevMark(i,n),mc=m==='X'?RED:BLUE;
       txt(String((day-1)*40+i+1),x0+3.5,yy+RH/2-(m?1.4:0),2.5,m?mc:SOFT,m?700:400,'center');
       if(m)txt(m,x0+3.5,yy+RH/2+2.4,2.4,mc,700,'center');
-      if(t)oxMark(x0+90,yy+RH/2,D.ox[page][i]);else rect(x0+89,yy+RH/2-2,4,4,null,GRID,.25)}
+      if(t)oxMark(x0+90,yy+RH/2,D.ox[page][i]);
+      else if(D.done[i]){rect(x0+88.6,yy+RH/2-2.4,4.8,4.8,'#1E9E5A');ctx.beginPath();ctx.moveTo((x0+89.7)*k,(yy+RH/2)*k);ctx.lineTo((x0+90.7)*k,(yy+RH/2+1.2)*k);ctx.lineTo((x0+92.4)*k,(yy+RH/2-1.3)*k);ctx.strokeStyle='#fff';ctx.lineWidth=.6*k;ctx.lineCap=ctx.lineJoin='round';ctx.stroke()}
+      else rect(x0+89,yy+RH/2-2,4,4,null,GRID,.3)}
   });
   line(105,TOP,105,rowY(ROWS),NAVY,.6);
-  txt(page==='study'?'펜슬로 쓰고, 다 쓰면 [저장 → R1~R10 복사]  ·  # 칸 = 마지막 라운드 결과 (빨강 X · 파랑 O)':
+  txt(page==='study'?'다 쓰면 [저장 → R1~R10 복사]  ·  외운 단어는 완료 칸 톡  ·  # 칸 = 마지막 라운드 결과 (빨강 X · 파랑 O)':
     `# 칸 = 이전 라운드 결과  ·  답 쓰고 위의 '공부' 버튼으로 확인 → O/X 칸을 톡 누르기  ·  틀린 건 빨간 펜으로`,10,290.5,2.6,SOFT);
 }
 function ink(s,dx){dx=dx||0;const p=s.p,n=p.length/2;ctx.strokeStyle=s.c;ctx.lineWidth=s.w*k;ctx.lineCap=ctx.lineJoin='round';ctx.beginPath();
@@ -245,10 +250,10 @@ const snap=()=>{const h=hist[page]||(hist[page]=[]);h.push(JSON.stringify({it:D.
 const changed=()=>{if(page==='study'){D.dirty=true;ui()}persist()};
 function pt(e){const r=cv.getBoundingClientRect();return[+((e.clientX-r.left)/r.width*PW).toFixed(1),+((e.clientY-r.top)/r.height*PH).toFixed(1)]}
 function erase(x,y){const a=D.pages[page],b=a.filter(s=>{for(let i=0;i<s.p.length;i+=2)if(Math.hypot(s.p[i]-x,s.p[i+1]-y)<2)return false;return true});if(b.length!==a.length){D.pages[page]=b;changed();draw()}}
-function oxHit(x,y){if(!isTest(page)||y<rowY(0)||y>=rowY(ROWS))return-1;for(let h=0;h<2;h++)if(x>=HX[h]+85&&x<HX[h]+95)return h*20+Math.floor((y-rowY(0))/RH);return-1}
+function oxHit(x,y){if(y<rowY(0)||y>=rowY(ROWS))return-1;const c0=isTest(page)?85:87;for(let h=0;h<2;h++)if(x>=HX[h]+c0&&x<HX[h]+95)return h*20+Math.floor((y-rowY(0))/RH);return-1}
 // paper: pencil, finger or mouse all write. A short tap in the O/X column marks O/X.
 let penUntil=0,tap=null;
-function toggleOX(oi){snap();const o=D.ox[page],v=o[oi];if(!v)o[oi]='O';else if(v==='O')o[oi]='X';else delete o[oi];persist();draw()}
+function toggleOX(oi){if(!isTest(page)){D.done[oi]?delete D.done[oi]:D.done[oi]=1;persist();draw();return}snap();const o=D.ox[page],v=o[oi];if(!v)o[oi]='O';else if(v==='O')o[oi]='X';else delete o[oi];persist();draw()}
 function startStroke(e,x,y){cv.setPointerCapture(e.pointerId);snap();
   if(tool==='eraser'){cur={erasing:true,id:e.pointerId};erase(x,y);return}
   cur={c:pen,w:.45,p:[x,y],id:e.pointerId};draw()}
@@ -303,7 +308,7 @@ async function route(){
   const m=location.hash.match(/^#d(\d+)(?:-(R\d+|study))?$/);
   if(!m||+m[1]<1||+m[1]>DAYS){await flush();D=null;day=0;$('dayv').classList.add('hidden');document.body.classList.remove('locked');$('home').classList.remove('hidden');renderHome();return}
   const n=+m[1],p=m[2]&&PAGES.includes(m[2])?m[2]:'study';
-  if(n!==day){await flush();let d=null;try{d=await get('days',n)}catch(e){}D=d||blank();PAGES.forEach(q=>{D.pages[q]=D.pages[q]||[];D.ox[q]=D.ox[q]||{}});day=n;hist={}}
+  if(n!==day){await flush();let d=null;try{d=await get('days',n)}catch(e){}D=d||blank();PAGES.forEach(q=>{D.pages[q]=D.pages[q]||[];D.ox[q]=D.ox[q]||{}});D.done=D.done||{};day=n;hist={}}
   page=p;$('home').classList.add('hidden');$('dayv').classList.remove('hidden');document.body.classList.add('locked');ui();fit();size();
 }
 function go(p){location.hash=`d${day}${p==='study'?'':'-'+p}`}
