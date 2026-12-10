@@ -24,7 +24,7 @@ button.on{background:var(--ink);color:var(--bar);border-color:var(--ink)}
 .hidden{display:none!important}
 
 /* home */
-.home{max-width:980px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 28px) max(4vw,16px) 48px}
+.home{max-width:980px;margin:0 auto;padding:calc(max(env(safe-area-inset-top),24px) + 36px) max(4vw,16px) 48px}
 .home h1{font-size:40px;line-height:1.05;margin:0}
 .home .lead{color:var(--soft);margin:8px 0 24px}
 .days{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
@@ -43,7 +43,7 @@ button.on{background:var(--ink);color:var(--bar);border-color:var(--ink)}
 /* day: fixed full screen so nothing scrolls or wobbles while writing */
 body.locked{position:fixed;inset:0;overflow:hidden;overscroll-behavior:none;touch-action:none}
 #dayv{position:fixed;inset:0;display:flex;flex-direction:column;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-.top{flex:none;background:var(--bar);border-bottom:1px solid var(--line);padding:calc(env(safe-area-inset-top) + 6px) calc(env(safe-area-inset-right) + 10px) 6px calc(env(safe-area-inset-left) + 10px);display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.top{flex:none;background:var(--bar);border-bottom:1px solid var(--line);padding:calc(max(env(safe-area-inset-top),24px) + 14px) calc(env(safe-area-inset-right) + 10px) 8px calc(env(safe-area-inset-left) + 10px);display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .top::-webkit-scrollbar{display:none}
 .top>*{flex:none}
 .top h2{font-size:16px;margin:0 4px;white-space:nowrap}
@@ -79,7 +79,7 @@ body.locked{position:fixed;inset:0;overflow:hidden;overscroll-behavior:none;touc
 <body>
 
 <main class="home" id="home">
-  <h1>VOCA 30</h1>
+  <h1>VOCA 30 <small style="font-size:14px;color:var(--soft);font-weight:400">v7</small></h1>
   <p class="lead">Day를 골라 공부 페이지에 English와 뜻을 쓰고 저장하면 R1~R10 시험지 첫 열이 채워져요.</p>
   <div class="install hidden" id="install"><b>앱처럼 쓰려면</b> · 사파리 아래 공유 버튼 → <b>홈 화면에 추가</b>. 홈 화면 아이콘으로 열어야 기록이 오래 안전하게 남아요.</div>
   <div class="days" id="days"></div>
@@ -101,7 +101,7 @@ body.locked{position:fixed;inset:0;overflow:hidden;overscroll-behavior:none;touc
 <section id="dayv" class="hidden">
   <div class="top">
     <button id="back">← 목차</button>
-    <h2 id="dtitle">Day 1</h2>
+    <h2 id="dtitle">Day 1</h2><small style="color:var(--soft);font-size:11px">v7</small>
     <span class="sep"></span>
     <div class="grp" id="pens" style="display:flex;gap:4px"></div>
     <button id="eraser">지우개</button>
@@ -315,7 +315,12 @@ function go(p){location.hash=`d${day}${p==='study'?'':'-'+p}`}
 window.addEventListener('hashchange',route);
 route();
 
-if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+if('serviceWorker'in navigator){
+  const had=!!navigator.serviceWorker.controller;let reloaded=false;
+  navigator.serviceWorker.addEventListener('controllerchange',async()=>{if(!had||reloaded)return;reloaded=true;await flush();location.reload()});
+  window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{}));
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')navigator.serviceWorker.getRegistration().then(r=>r&&r.update()).catch(()=>{})});
+}
 }
 </script>
 </body>
