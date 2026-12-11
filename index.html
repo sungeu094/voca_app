@@ -81,7 +81,7 @@ body.locked{position:fixed;inset:0;overflow:hidden;overscroll-behavior:none;touc
 <body>
 
 <main class="home" id="home">
-  <h1>VOCA 30 <small style="font-size:14px;color:var(--soft);font-weight:400">v9</small></h1>
+  <h1>VOCA 30 <small style="font-size:14px;color:var(--soft);font-weight:400">v10</small></h1>
   <p class="lead">Day를 골라 공부 페이지에 English와 뜻을 쓰고 저장하면 R1~R10 시험지 첫 열이 채워져요.</p>
   <div class="install hidden" id="install"><b>앱처럼 쓰려면</b> · 사파리 아래 공유 버튼 → <b>홈 화면에 추가</b>. 홈 화면 아이콘으로 열어야 기록이 오래 안전하게 남아요.</div>
   <div class="days" id="days"></div>
@@ -103,7 +103,7 @@ body.locked{position:fixed;inset:0;overflow:hidden;overscroll-behavior:none;touc
 <section id="dayv" class="hidden">
   <div class="top">
     <button id="back">← 목차</button>
-    <h2 id="dtitle">Day 1</h2><small style="color:var(--soft);font-size:11px">v9</small>
+    <h2 id="dtitle">Day 1</h2><small style="color:var(--soft);font-size:11px">v10</small>
     <span class="sep"></span>
     <div class="grp" id="pens" style="display:flex;gap:4px"></div>
     <button id="eraser">지우개</button>
@@ -245,7 +245,7 @@ function table(){
       else rect(x0+89,yy+RH/2-2,4,4,null,GRID,.3)}
   });
   line(105,TOP,105,rowY(ROWS),NAVY,.6);
-  txt(page==='study'?'펜슬로 쓰기 · 손가락은 누르기·확대·이동  ·  다 쓰면 [저장 → R1~R10 복사]  ·  # 칸 = 마지막 라운드 결과':
+  txt(page==='study'?'검정 = 단어 (저장하면 R1~R10에 복사)  ·  빨강 = 메모 (복사 안 됨)  ·  손가락은 누르기·확대·이동':
     `# 칸 = 이전 라운드 결과  ·  답 쓰고 위의 '공부' 버튼으로 확인 → O/X 칸을 톡 누르기  ·  틀린 건 빨간 펜으로`,10,290.5,2.6,SOFT);
 }
 function ink(s,dx,c){c=c||ctx;dx=dx||0;const p=s.p,n=p.length/2;c.strokeStyle=s.c;c.lineWidth=s.w*k;c.lineCap=c.lineJoin='round';c.beginPath();
@@ -340,7 +340,7 @@ $('pens').innerHTML=PENS.map(([c,n],i)=>`<button class="dot${i?'':' on'}" data-c
 $('pens').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;pen=b.dataset.c;setTool('pen')});
 $('eraser').addEventListener('click',()=>setTool(tool==='eraser'?'pen':'eraser'));
 $('undo').addEventListener('click',()=>{const h=hist[page];if(!h||!h.length)return;const v=JSON.parse(h.pop());D.pages[page]=v.it;D.ox[page]=v.ox||{};changed();draw()});
-$('save').addEventListener('click',()=>{D.saved=JSON.parse(JSON.stringify(D.pages.study));D.dirty=false;persist();ui();toast('저장했어요. R1~R10 첫 열에 복사됐어요.')});
+$('save').addEventListener('click',()=>{D.saved=JSON.parse(JSON.stringify(D.pages.study.filter(st=>st.c===PENS[0][0])));D.dirty=false;persist();ui();toast('검은 글씨만 R1~R10 첫 열에 복사했어요. 빨간 글씨는 공부 페이지 메모로 남아요.')});
 let armed=0;$('clear').addEventListener('click',()=>{const b=$('clear');if(!armed){armed=1;b.textContent='한 번 더 누르면 비워요';setTimeout(()=>{armed=0;b.textContent='이 페이지 비우기'},2500);return}
   armed=0;b.textContent='이 페이지 비우기';snap();D.pages[page]=[];D.ox[page]={};changed();draw()});
 $('back').addEventListener('click',()=>{location.hash='home'});
