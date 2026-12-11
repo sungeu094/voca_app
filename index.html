@@ -30,6 +30,12 @@ button.on{background:var(--ink);color:var(--bar);border-color:var(--ink)}
 .days{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
 .day{background:var(--tile);border:1px solid var(--line);border-radius:14px;padding:14px;text-align:left;min-height:104px;display:flex;flex-direction:column;align-items:stretch;gap:6px;cursor:pointer}
 .day b{font-size:20px}
+.dwrap{position:relative}
+.dwrap .day{width:100%}
+.fin{position:absolute;top:10px;right:10px;min-height:34px;padding:0 10px;font-size:13px;font-weight:700;border-radius:999px;background:var(--tile)}
+.fin.on{background:#1E9E5A;border-color:#1E9E5A;color:#fff}
+.dwrap.complete .day{border-color:#1E9E5A;background:light-dark(#EAF7EF,#17291F)}
+.dwrap.complete .bar i{background:#1E9E5A}
 .day .meta{font-size:13px;color:var(--soft)}
 .bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden}
 .bar i{display:block;height:100%;background:var(--blue)}
@@ -81,7 +87,7 @@ body.locked{position:fixed;inset:0;overflow:hidden;overscroll-behavior:none;touc
 <body>
 
 <main class="home" id="home">
-  <h1>VOCA 30 <small style="font-size:14px;color:var(--soft);font-weight:400">v12</small></h1>
+  <h1>VOCA 30 <small style="font-size:14px;color:var(--soft);font-weight:400">v13</small></h1>
   <p class="lead">Day를 골라 공부 페이지에 English와 뜻을 쓰고 저장하면 R1~R10 시험지 첫 열이 채워져요.</p>
   <div class="install hidden" id="install"><b>앱처럼 쓰려면</b> · 사파리 아래 공유 버튼 → <b>홈 화면에 추가</b>. 홈 화면 아이콘으로 열어야 기록이 오래 안전하게 남아요.</div>
   <div class="days" id="days"></div>
@@ -103,7 +109,7 @@ body.locked{position:fixed;inset:0;overflow:hidden;overscroll-behavior:none;touc
 <section id="dayv" class="hidden">
   <div class="top">
     <button id="back">← 목차</button>
-    <h2 id="dtitle">Day 1</h2><small style="color:var(--soft);font-size:11px">v12</small>
+    <h2 id="dtitle">Day 1</h2><small style="color:var(--soft);font-size:11px">v13</small>
     <span class="sep"></span>
     <div class="grp" id="pens" style="display:flex;gap:4px"></div>
     <button id="eraser">지우개</button>
@@ -155,7 +161,7 @@ const blank=()=>{const pages={},ox={};PAGES.forEach(p=>{pages[p]=[];ox[p]={}});r
 let D=null,day=0,page='study',hist={},timer=null;
 function summary(d){let done=0;for(let r=1;r<=NR;r++)if((d.ended&&d.ended['R'+r])||Object.keys(d.ox['R'+r]||{}).length)done=r;
   let wrong=0;if(done){const o=d.ox['R'+done];wrong=Object.values(o).filter(v=>v==='X').length}
-  return{saved:!!d.saved,done,wrong,words:(d.pages.study||[]).length>0}}
+  return{saved:!!d.saved,done,wrong,words:(d.pages.study||[]).length>0,complete:!!d.complete}}
 function persist(){clearTimeout(timer);timer=setTimeout(flush,1500)}
 async function flush(){clearTimeout(timer);if(!D||!day)return;try{await put('days',day,D);await put('meta',day,summary(D))}catch(e){toast('저장 공간 오류: '+e.message)}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flush()});
@@ -164,12 +170,16 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 async function renderHome(){
   let meta={};try{meta=await all('meta')}catch(e){}
   $('days').innerHTML=Array.from({length:DAYS},(_,i)=>{const n=i+1,m=meta[n]||{};
-    const st=!m.words?'시작 전':!m.saved?'공부 중':m.done?`R${m.done} 완료`:'저장됨 · 시험 전';
-    return `<button class="day" data-d="${n}"><b>DAY ${String(n).padStart(2,'0')}</b><span class="meta">${st}${m.done&&m.wrong?` · <span class="wr">틀림 ${m.wrong}</span>`:''}</span><span class="bar"><i style="width:${(m.done||0)/NR*100}%"></i></span></button>`}).join('');
+    const st=m.complete?(m.done?`다 외웠어요 · R${m.done}까지`:'다 외웠어요'):!m.words?'시작 전':!m.saved?'공부 중':m.done?`R${m.done} 완료`:'저장됨 · 시험 전';
+    return `<div class="dwrap${m.complete?' complete':''}"><button class="day" data-d="${n}"><b>DAY ${String(n).padStart(2,'0')}</b><span class="meta">${st}${!m.complete&&m.done&&m.wrong?` · <span class="wr">틀림 ${m.wrong}</span>`:''}</span><span class="bar"><i style="width:${m.complete?100:(m.done||0)/NR*100}%"></i></span></button><button class="fin${m.complete?' on':''}" data-f="${n}" aria-label="Day ${n} 완료">${m.complete?'완료 ✓':'완료'}</button></div>`}).join('');
   const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
   $('install').classList.toggle('hidden',!!standalone);
 }
-$('days').addEventListener('click',e=>{const b=e.target.closest('.day');if(b)location.hash='d'+b.dataset.d});
+$('days').addEventListener('click',async e=>{
+  const f=e.target.closest('.fin');
+  if(f){const n=+f.dataset.f;let d=null;try{d=await get('days',n)}catch(err){}d=d||blank();d.complete=!d.complete;
+    await put('days',n,d);await put('meta',n,summary(d));toast(d.complete?`Day ${n} 완료! 다 외웠어요`:`Day ${n} 완료를 취소했어요`);renderHome();return}
+  const b=e.target.closest('.day');if(b)location.hash='d'+b.dataset.d});
 
 $('exp').addEventListener('click',async()=>{
   await flush();const data={app:'voca30',v:1,at:new Date().toString(),days:await all('days')};
