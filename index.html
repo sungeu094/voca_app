@@ -81,7 +81,7 @@ body.locked{position:fixed;inset:0;overflow:hidden;overscroll-behavior:none;touc
 <body>
 
 <main class="home" id="home">
-  <h1>VOCA 30 <small style="font-size:14px;color:var(--soft);font-weight:400">v11</small></h1>
+  <h1>VOCA 30 <small style="font-size:14px;color:var(--soft);font-weight:400">v12</small></h1>
   <p class="lead">Day를 골라 공부 페이지에 English와 뜻을 쓰고 저장하면 R1~R10 시험지 첫 열이 채워져요.</p>
   <div class="install hidden" id="install"><b>앱처럼 쓰려면</b> · 사파리 아래 공유 버튼 → <b>홈 화면에 추가</b>. 홈 화면 아이콘으로 열어야 기록이 오래 안전하게 남아요.</div>
   <div class="days" id="days"></div>
@@ -103,7 +103,7 @@ body.locked{position:fixed;inset:0;overflow:hidden;overscroll-behavior:none;touc
 <section id="dayv" class="hidden">
   <div class="top">
     <button id="back">← 목차</button>
-    <h2 id="dtitle">Day 1</h2><small style="color:var(--soft);font-size:11px">v11</small>
+    <h2 id="dtitle">Day 1</h2><small style="color:var(--soft);font-size:11px">v12</small>
     <span class="sep"></span>
     <div class="grp" id="pens" style="display:flex;gap:4px"></div>
     <button id="eraser">지우개</button>
@@ -111,6 +111,7 @@ body.locked{position:fixed;inset:0;overflow:hidden;overscroll-behavior:none;touc
     <button id="zoom" title="누르면 원래 크기로">100%</button>
     <span class="sp"></span>
     <button id="save" class="act">저장 → R1~R10 복사</button>
+    <button id="reveal">정답 보기</button>
     <button id="shuffle">🔀 섞기</button>
     <button id="endr" class="act">라운드 종료</button>
     <button id="clear">비우기</button>
@@ -131,7 +132,8 @@ const PW=210,PH=297,TOP=30,HH=9,ROWS=20,BOT=286,RH=(BOT-TOP-HH)/ROWS,HX=[10,105]
 const BLUE='#3D6FB6',BLUEBG='#E6EEF9',ORG='#D9822B',ORGBG='#FBEEDD',NAVY='#2F3A4A',GRID='#C9CCD1',SOFT='#8A8F98',BASE='#EEF0F2',RED='#D93B30';
 const FONT='-apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif';
 const STUDY=[['#',7],['English',40],['뜻',40],['완료',8]];
-const TEST=[['#',7],['문제',40],['답',38],['O/X',10]];
+const TEST=[['#',7],['문제',28],['답',30],['정답',22],['O/X',8]];
+const CQ=7,CA=35,CK=65,CO=87; // 문제 · 답 · 정답 · O/X column starts (mm from the half's left edge)
 const PAGES=['study',...Array.from({length:NR},(_,i)=>'R'+(i+1))];
 const isTest=p=>p[0]==='R',rnum=p=>+p.slice(1),ke=p=>rnum(p)%2===1;
 const PENS=[['#1F2328','검정'],['#E0342B','빨강']];
@@ -252,11 +254,12 @@ function table(){
     const ord=t?order(page):ident();
     for(let r=0;r<ROWS;r++){const i=ord[hi*20+r],m=prevMark(i,n);
       if(m)rect(x0,rowY(r),7,RH,m==='X'?'rgba(217,59,48,.24)':'rgba(61,111,182,.16)');
-      if(t&&D.ox[page][i]==='X')rect(x0+85,rowY(r),10,RH,'#FDECEA')}
+      if(t&&D.ox[page][i]==='X')rect(x0+CO,rowY(r),8,RH,'#FDECEA')}
     let x=x0;
     cols.forEach(([lab,w],ci)=>{let bg=BASE,c=NAVY,l=lab;
       if(t&&ci===1){bg=k2?BLUEBG:ORGBG;c=k2?BLUE:ORG;l=k2?'뜻':'English'}
       if(t&&ci===2){bg=k2?BLUEBG:ORGBG;c=k2?BLUE:ORG;l=k2?'English 쓰기':'뜻 쓰기'}
+      if(t&&ci===3){bg=showAns?'#E3F4EA':BASE;c=showAns?'#1E9E5A':SOFT;l=showAns?'정답':'정답 (숨김)'}
       rect(x,TOP,w,HH,bg);txt(l,x+w/2,TOP+HH/2,w<12?2.6:3.2,c,700,'center');x+=w});
     for(let r=0;r<=ROWS;r++)line(x0,rowY(r),x0+95,rowY(r),GRID,.2);
     line(x0,TOP,x0+95,TOP,GRID,.2);
@@ -264,22 +267,28 @@ function table(){
     for(let r=0;r<ROWS;r++){const i=ord[hi*20+r],yy=rowY(r),m=prevMark(i,n),mc=m==='X'?RED:BLUE;
       txt(String((day-1)*40+i+1),x0+3.5,yy+RH/2-(m?1.4:0),2.5,m?mc:SOFT,m?700:400,'center');
       if(m)txt(m,x0+3.5,yy+RH/2+2.4,2.4,mc,700,'center');
-      if(t)oxMark(x0+90,yy+RH/2,D.ox[page][i]);
+      if(t)oxMark(x0+CO+4,yy+RH/2,D.ox[page][i]);
       else if(D.done[i]){rect(x0+88.6,yy+RH/2-2.4,4.8,4.8,'#1E9E5A');ctx.beginPath();ctx.moveTo((x0+89.7)*k,(yy+RH/2)*k);ctx.lineTo((x0+90.7)*k,(yy+RH/2+1.2)*k);ctx.lineTo((x0+92.4)*k,(yy+RH/2-1.3)*k);ctx.strokeStyle='#fff';ctx.lineWidth=.6*k;ctx.lineCap=ctx.lineJoin='round';ctx.stroke()}
       else rect(x0+89,yy+RH/2-2,4,4,null,GRID,.3)}
   });
+  if(t&&!showAns)HX.forEach(x0=>{rect(x0+CK+.15,rowY(0)+.15,21.7,ROWS*RH-.3,'#F4F5F7')});
   line(105,TOP,105,rowY(ROWS),NAVY,.6);
   if(t&&D.ended&&D.ended[page]){rect(160,10.5,40,9,'#1E9E5A');txt('라운드 종료 ✓',180,15,3.4,'#fff',700,'center')}
   txt(page==='study'?'검정 = 단어 (저장하면 R1~R10에 복사)  ·  빨강 = 메모 (복사 안 됨)  ·  손가락은 누르기·확대·이동':
-    `# = 단어 번호와 이전 라운드 결과  ·  답 쓰고 '공부'에서 확인 → O/X 톡  ·  다 하면 [라운드 종료]`,10,290.5,2.6,SOFT);
+    `답 다 쓰면 [정답 보기] → O/X 톡 · 틀린 건 빨간 펜  ·  # = 단어 번호 + 이전 라운드 결과  ·  다 하면 [라운드 종료]`,10,290.5,2.6,SOFT);
 }
 function ink(s,dx,c){c=c||ctx;dx=dx||0;const p=s.p,n=p.length/2;c.strokeStyle=s.c;c.lineWidth=s.w*k;c.lineCap=c.lineJoin='round';c.beginPath();
   const X=i=>(p[2*i]+dx)*k,Y=i=>p[2*i+1]*k;c.moveTo(X(0),Y(0));
   if(n<3)c.lineTo(X(n-1)+.01,Y(n-1));else{for(let i=1;i<n-1;i++)c.quadraticCurveTo(X(i),Y(i),(X(i)+X(i+1))/2,(Y(i)+Y(i+1))/2);c.lineTo(X(n-1),Y(n-1))}c.stroke()}
 function center(s){let x=0,y=0;const n=s.p.length/2;for(let i=0;i<n;i++){x+=s.p[2*i];y+=s.p[2*i+1]}return[x/n,y/n]}
-function prompts(){if(!D.saved)return;const g=wordGroups(),ord=order(page),col=ke(page)?'ko':'en',cx0=col==='ko'?47:7;
-  ord.forEach((w,j)=>{const grp=g[w];if(!grp||!grp[col].length)return;const[sx,sy]=slotXY(w),[tx2,ty2]=slotXY(j);
-    ctx.save();ctx.translate((tx2-sx+7-cx0)*k,(ty2-sy)*k);ctx.beginPath();ctx.rect((sx+cx0)*k,sy*k,40*k,RH*k);ctx.clip();grp[col].forEach(st=>ink(st));ctx.restore()})}
+// copy one word's study-page cell (40mm wide) into a smaller cell of this round, keeping its shape
+function cell(strokes,w,srcCol,j,dstCol,dstW){const[sx,sy]=slotXY(w),[dx,dy]=slotXY(j),f=dstW/40,sc=srcCol==='ko'?47:7,oy=(RH-RH*f)/2;
+  ctx.save();ctx.beginPath();ctx.rect((dx+dstCol)*k,dy*k,dstW*k,RH*k);ctx.clip();
+  ctx.translate((dx+dstCol)*k,(dy+oy)*k);ctx.scale(f,f);ctx.translate(-(sx+sc)*k,-sy*k);strokes.forEach(st=>ink(st));ctx.restore()}
+function prompts(){if(!D.saved)return;const g=wordGroups(),ord=order(page),q=ke(page)?'ko':'en',a=q==='ko'?'en':'ko';
+  ord.forEach((w,j)=>{const grp=g[w];if(!grp)return;
+    if(grp[q].length)cell(grp[q],w,q,j,CQ,28);
+    if(showAns&&grp[a].length)cell(grp[a],w,a,j,CK,22)})}
 // full redraw of the page layer: only on page change, undo, erase, O/X, zoom — never while a stroke is being written
 function draw(){if(!D||!bg.width)return;ctx=bctx;ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#fff';ctx.fillRect(0,0,bg.width,bg.height);header();table();
   if(isTest(page)){prompts();if(!D.saved){txt('공부 페이지에서 [저장]을 누르면',HX[0]+27,rowY(9)+RH/2,3,SOFT,700,'center');txt('여기에 자동으로 채워져요',HX[0]+27,rowY(10)+RH/2,3,SOFT,700,'center')}}
@@ -295,7 +304,7 @@ const changed=()=>{if(page==='study'&&!D.dirty){D.dirty=true;ui()}persist()};
 let rect0=null;const ptr=()=>rect0||(rect0=cv.getBoundingClientRect());
 function pt(e){const r=ptr();return[+((e.clientX-r.left)/r.width*PW).toFixed(2),+((e.clientY-r.top)/r.height*PH).toFixed(2)]}
 function erase(x,y){const a=D.pages[page],b=a.filter(s=>{for(let i=0;i<s.p.length;i+=2)if(Math.hypot(s.p[i]-x,s.p[i+1]-y)<2)return false;return true});if(b.length!==a.length){D.pages[page]=b;changed();redraw()}}
-function oxHit(x,y){if(y<rowY(0)||y>=rowY(ROWS))return-1;const c0=isTest(page)?85:87;for(let h=0;h<2;h++)if(x>=HX[h]+c0&&x<HX[h]+95)return h*20+Math.floor((y-rowY(0))/RH);return-1}
+function oxHit(x,y){if(y<rowY(0)||y>=rowY(ROWS))return-1;const c0=87;for(let h=0;h<2;h++)if(x>=HX[h]+c0&&x<HX[h]+95)return h*20+Math.floor((y-rowY(0))/RH);return-1}
 let penUntil=0,tap=null;
 function toggleOX(oi){if(!isTest(page)){D.done[oi]?delete D.done[oi]:D.done[oi]=1;persist();redraw();return}snap();oi=order(page)[oi];const o=D.ox[page],v=o[oi];if(!v)o[oi]='O';else if(v==='O')o[oi]='X';else delete o[oi];persist();redraw()}
 function setTool(t){tool=t;$('eraser').classList.toggle('on',t==='eraser');$('pens').querySelectorAll('button').forEach(x=>x.classList.toggle('on',t==='pen'&&x.dataset.c===pen))}
@@ -305,6 +314,7 @@ function startStroke(e,x,y){cv.setPointerCapture(e.pointerId);snap();
 function dropStroke(){if(!cur)return;if(cur.p)hist[page].pop();cur=null;lctx.clearRect(0,0,cv.width,cv.height)}
 
 /* two fingers: pinch to zoom (100%–400%) and drag to move; a quick two-finger tap toggles the eraser */
+let showAns=false;
 const touches=new Map();let pinch=null,pan=null;
 stage.addEventListener('pointerdown',e=>{if(e.pointerType!=='touch'||Date.now()<penUntil)return;touches.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(touches.size===1&&z>1.01){const sr=stage.getBoundingClientRect();pan={id:e.pointerId,x0:e.clientX,y0:e.clientY,tx0:tx,ty0:ty,on:false}}
@@ -368,6 +378,7 @@ $('undo').addEventListener('click',()=>{const h=hist[page];if(!h||!h.length)retu
 $('save').addEventListener('click',()=>{D.saved=JSON.parse(JSON.stringify(D.pages.study.filter(st=>st.c===PENS[0][0])));D.dirty=false;
   let n=0;PAGES.slice(1).forEach(p=>{if(untouched(p)){(D.perm||(D.perm={}))[p]=newOrder();n++}});
   persist();ui();toast(`검은 글씨만 복사했어요. 아직 안 푼 라운드 ${n}개는 순서를 섞었어요.`)});
+$('reveal').addEventListener('click',()=>{showAns=!showAns;ui();draw()});
 let shArm=0;$('shuffle').addEventListener('click',()=>{if(!isTest(page))return;const b=$('shuffle');
   if(!untouched(page)&&!shArm){shArm=1;b.textContent='답도 같이 섞여요 · 한 번 더';setTimeout(()=>{shArm=0;b.textContent='🔀 섞기'},2500);return}
   shArm=0;b.textContent='🔀 섞기';snap();reorder(page,newOrder());changed();draw();toast('순서를 섞었어요'+(D.pages[page].length?' · 쓴 답도 단어와 같이 옮겼어요':''))});
@@ -383,7 +394,7 @@ let tt;function toast(m){const t=$('toast');t.textContent=m;t.classList.add('sho
 
 function ui(){
   if(!D)return;const st=page==='study',sv=$('save');
-  sv.classList.toggle('hidden',!st);$('shuffle').classList.toggle('hidden',st);$('endr').classList.toggle('hidden',st);
+  sv.classList.toggle('hidden',!st);$('shuffle').classList.toggle('hidden',st);$('reveal').classList.toggle('hidden',st);$('reveal').textContent=showAns?'정답 숨기기':'정답 보기';$('reveal').classList.toggle('on',showAns);$('endr').classList.toggle('hidden',st);
   const en=!st&&D.ended&&D.ended[page];$('endr').textContent=en?'종료됨 ✓':'라운드 종료';$('endr').classList.toggle('on',!!en);
   const ok=D.saved&&!D.dirty;sv.textContent=ok?'저장됨 ✓':'저장 → R1~R10 복사';sv.classList.toggle('on',!!ok);sv.classList.toggle('need',!!(D.saved&&D.dirty));
   const pi=PAGES.indexOf(page);$('prev').disabled=pi<=0;$('next').disabled=pi>=PAGES.length-1;
@@ -397,7 +408,7 @@ async function route(){
   if(!m||+m[1]<1||+m[1]>DAYS){await flush();D=null;day=0;$('dayv').classList.add('hidden');document.body.classList.remove('locked');$('home').classList.remove('hidden');renderHome();return}
   const n=+m[1],p=m[2]&&PAGES.includes(m[2])?m[2]:'study';
   if(n!==day){await flush();let d=null;try{d=await get('days',n)}catch(e){}D=d||blank();PAGES.forEach(q=>{D.pages[q]=D.pages[q]||[];D.ox[q]=D.ox[q]||{}});D.done=D.done||{};D.perm=D.perm||{};D.ended=D.ended||{};day=n;hist={}}
-  page=p;$('home').classList.add('hidden');$('dayv').classList.remove('hidden');document.body.classList.add('locked');ui();rect0=null;layout();
+  if(p!==page)showAns=false;page=p;$('home').classList.add('hidden');$('dayv').classList.remove('hidden');document.body.classList.add('locked');ui();rect0=null;layout();
 }
 function go(p){location.hash=`d${day}${p==='study'?'':'-'+p}`}
 window.addEventListener('hashchange',route);
