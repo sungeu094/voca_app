@@ -81,7 +81,7 @@ body.locked{position:fixed;inset:0;overflow:hidden;overscroll-behavior:none;touc
 <body>
 
 <main class="home" id="home">
-  <h1>VOCA 30 <small style="font-size:14px;color:var(--soft);font-weight:400">v10</small></h1>
+  <h1>VOCA 30 <small style="font-size:14px;color:var(--soft);font-weight:400">v11</small></h1>
   <p class="lead">Day를 골라 공부 페이지에 English와 뜻을 쓰고 저장하면 R1~R10 시험지 첫 열이 채워져요.</p>
   <div class="install hidden" id="install"><b>앱처럼 쓰려면</b> · 사파리 아래 공유 버튼 → <b>홈 화면에 추가</b>. 홈 화면 아이콘으로 열어야 기록이 오래 안전하게 남아요.</div>
   <div class="days" id="days"></div>
@@ -103,7 +103,7 @@ body.locked{position:fixed;inset:0;overflow:hidden;overscroll-behavior:none;touc
 <section id="dayv" class="hidden">
   <div class="top">
     <button id="back">← 목차</button>
-    <h2 id="dtitle">Day 1</h2><small style="color:var(--soft);font-size:11px">v10</small>
+    <h2 id="dtitle">Day 1</h2><small style="color:var(--soft);font-size:11px">v11</small>
     <span class="sep"></span>
     <div class="grp" id="pens" style="display:flex;gap:4px"></div>
     <button id="eraser">지우개</button>
@@ -111,6 +111,8 @@ body.locked{position:fixed;inset:0;overflow:hidden;overscroll-behavior:none;touc
     <button id="zoom" title="누르면 원래 크기로">100%</button>
     <span class="sp"></span>
     <button id="save" class="act">저장 → R1~R10 복사</button>
+    <button id="shuffle">🔀 섞기</button>
+    <button id="endr" class="act">라운드 종료</button>
     <button id="clear">비우기</button>
   </div>
   <div class="trow">
@@ -147,9 +149,9 @@ try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}ca
 let prefs={finger:false};try{prefs=Object.assign(prefs,JSON.parse(localStorage.getItem('voca30-prefs')||'{}'))}catch(e){}
 const savePrefs=()=>{try{localStorage.setItem('voca30-prefs',JSON.stringify(prefs))}catch(e){}};
 
-const blank=()=>{const pages={},ox={};PAGES.forEach(p=>{pages[p]=[];ox[p]={}});return{pages,ox,done:{},saved:null,dirty:false}};
+const blank=()=>{const pages={},ox={};PAGES.forEach(p=>{pages[p]=[];ox[p]={}});return{pages,ox,done:{},perm:{},ended:{},saved:null,dirty:false}};
 let D=null,day=0,page='study',hist={},timer=null;
-function summary(d){let done=0;for(let r=1;r<=NR;r++)if(Object.keys(d.ox['R'+r]||{}).length)done=r;
+function summary(d){let done=0;for(let r=1;r<=NR;r++)if((d.ended&&d.ended['R'+r])||Object.keys(d.ox['R'+r]||{}).length)done=r;
   let wrong=0;if(done){const o=d.ox['R'+done];wrong=Object.values(o).filter(v=>v==='X').length}
   return{saved:!!d.saved,done,wrong,words:(d.pages.study||[]).length>0}}
 function persist(){clearTimeout(timer);timer=setTimeout(flush,1500)}
@@ -223,10 +225,32 @@ function oxMark(cx,cy,v){
   else if(v==='X'){const d=2.2;line(cx-d,cy-d,cx+d,cy+d,RED,.6);line(cx+d,cy-d,cx-d,cy+d,RED,.6)}
   else{ctx.beginPath();ctx.arc(cx*k,cy*k,2.6*k,0,7);ctx.strokeStyle='#DCE0E5';ctx.lineWidth=.3*k;ctx.setLineDash([.8*k,.8*k]);ctx.stroke();ctx.setLineDash([])}
 }
+/* ---------- word order per round: perm[slot] = word index; O/X is stored per word ---------- */
+const ident=()=>Array.from({length:40},(_,i)=>i);
+const order=p=>(D.perm&&D.perm[p])||ident();
+const slotXY=j=>[HX[j<20?0:1],rowY(j%20)];
+function rnd(n){const a=new Uint32Array(1);crypto.getRandomValues(a);return a[0]%n}
+function shuffled(words){const a=words.slice();for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a}
+// saved ink grouped by word: {w: {en:[strokes], ko:[strokes]}}
+let groupsFor=null,groups=null;
+function wordGroups(){if(groupsFor===D.saved)return groups;groupsFor=D.saved;groups={};
+  (D.saved||[]).forEach(st=>{const[cx,cy]=center(st);if(cy<rowY(0)||cy>=rowY(ROWS))return;const h=cx<105?0:1,rel=cx-HX[h],r=Math.floor((cy-rowY(0))/RH);
+    const col=rel>=7&&rel<47?'en':rel>=47&&rel<87?'ko':null;if(!col)return;const w=h*20+r;(groups[w]||(groups[w]={en:[],ko:[]}))[col].push(st)});return groups}
+// a new random order: words that have ink first (shuffled), empty rows after
+function newOrder(){const g=wordGroups(),filled=ident().filter(w=>g[w]),empty=ident().filter(w=>!g[w]);return shuffled(filled).concat(empty)}
+// reorder a round and carry the answers written on it along with their words
+function reorder(p,next){const prev=order(p),where={};next.forEach((w,j)=>where[w]=j);
+  D.pages[p]=D.pages[p].map(st=>{const[cx,cy]=center(st);if(cy<rowY(0)||cy>=rowY(ROWS))return st;
+    const h=cx<105?0:1,j=h*20+Math.floor((cy-rowY(0))/RH),nj=where[prev[j]];if(nj===j)return st;
+    const[ax,ay]=slotXY(j),[bx,by]=slotXY(nj),dx=bx-ax,dy=by-ay;return{...st,p:st.p.map((v,i)=>+(v+(i%2?dy:dx)).toFixed(2))}});
+  (D.perm||(D.perm={}))[p]=next}
+const untouched=p=>!(D.ended&&D.ended[p])&&!D.pages[p].length&&!Object.keys(D.ox[p]).length;
+
 function table(){
   const t=isTest(page),cols=t?TEST:STUDY,k2=t&&ke(page),n=t?rnum(page):NR+1;
   HX.forEach((x0,hi)=>{
-    for(let r=0;r<ROWS;r++){const i=hi*20+r,m=prevMark(i,n);
+    const ord=t?order(page):ident();
+    for(let r=0;r<ROWS;r++){const i=ord[hi*20+r],m=prevMark(i,n);
       if(m)rect(x0,rowY(r),7,RH,m==='X'?'rgba(217,59,48,.24)':'rgba(61,111,182,.16)');
       if(t&&D.ox[page][i]==='X')rect(x0+85,rowY(r),10,RH,'#FDECEA')}
     let x=x0;
@@ -237,7 +261,7 @@ function table(){
     for(let r=0;r<=ROWS;r++)line(x0,rowY(r),x0+95,rowY(r),GRID,.2);
     line(x0,TOP,x0+95,TOP,GRID,.2);
     x=x0;[0,...cols.map(c=>c[1])].forEach((w,i)=>{x+=w;const th=(!t&&i===1)||(t&&i===2);line(x,TOP,x,rowY(ROWS),th?NAVY:GRID,th?.5:.2)});
-    for(let r=0;r<ROWS;r++){const i=hi*20+r,yy=rowY(r),m=prevMark(i,n),mc=m==='X'?RED:BLUE;
+    for(let r=0;r<ROWS;r++){const i=ord[hi*20+r],yy=rowY(r),m=prevMark(i,n),mc=m==='X'?RED:BLUE;
       txt(String((day-1)*40+i+1),x0+3.5,yy+RH/2-(m?1.4:0),2.5,m?mc:SOFT,m?700:400,'center');
       if(m)txt(m,x0+3.5,yy+RH/2+2.4,2.4,mc,700,'center');
       if(t)oxMark(x0+90,yy+RH/2,D.ox[page][i]);
@@ -245,16 +269,17 @@ function table(){
       else rect(x0+89,yy+RH/2-2,4,4,null,GRID,.3)}
   });
   line(105,TOP,105,rowY(ROWS),NAVY,.6);
+  if(t&&D.ended&&D.ended[page]){rect(160,10.5,40,9,'#1E9E5A');txt('라운드 종료 ✓',180,15,3.4,'#fff',700,'center')}
   txt(page==='study'?'검정 = 단어 (저장하면 R1~R10에 복사)  ·  빨강 = 메모 (복사 안 됨)  ·  손가락은 누르기·확대·이동':
-    `# 칸 = 이전 라운드 결과  ·  답 쓰고 위의 '공부' 버튼으로 확인 → O/X 칸을 톡 누르기  ·  틀린 건 빨간 펜으로`,10,290.5,2.6,SOFT);
+    `# = 단어 번호와 이전 라운드 결과  ·  답 쓰고 '공부'에서 확인 → O/X 톡  ·  다 하면 [라운드 종료]`,10,290.5,2.6,SOFT);
 }
 function ink(s,dx,c){c=c||ctx;dx=dx||0;const p=s.p,n=p.length/2;c.strokeStyle=s.c;c.lineWidth=s.w*k;c.lineCap=c.lineJoin='round';c.beginPath();
   const X=i=>(p[2*i]+dx)*k,Y=i=>p[2*i+1]*k;c.moveTo(X(0),Y(0));
   if(n<3)c.lineTo(X(n-1)+.01,Y(n-1));else{for(let i=1;i<n-1;i++)c.quadraticCurveTo(X(i),Y(i),(X(i)+X(i+1))/2,(Y(i)+Y(i+1))/2);c.lineTo(X(n-1),Y(n-1))}c.stroke()}
 function center(s){let x=0,y=0;const n=s.p.length/2;for(let i=0;i<n;i++){x+=s.p[2*i];y+=s.p[2*i+1]}return[x/n,y/n]}
-function prompts(){if(!D.saved)return;const fromKo=ke(page),dx=fromKo?-40:0;
-  D.saved.forEach(s=>{const[cx,cy]=center(s);if(cy<TOP+HH||cy>rowY(ROWS))return;
-    HX.forEach(x0=>{const rel=cx-x0;if(fromKo?(rel>=47&&rel<87):(rel>=7&&rel<47)){ctx.save();ctx.beginPath();ctx.rect((x0+7)*k,TOP*k,40*k,(rowY(ROWS)-TOP)*k);ctx.clip();ink(s,dx);ctx.restore()}})})}
+function prompts(){if(!D.saved)return;const g=wordGroups(),ord=order(page),col=ke(page)?'ko':'en',cx0=col==='ko'?47:7;
+  ord.forEach((w,j)=>{const grp=g[w];if(!grp||!grp[col].length)return;const[sx,sy]=slotXY(w),[tx2,ty2]=slotXY(j);
+    ctx.save();ctx.translate((tx2-sx+7-cx0)*k,(ty2-sy)*k);ctx.beginPath();ctx.rect((sx+cx0)*k,sy*k,40*k,RH*k);ctx.clip();grp[col].forEach(st=>ink(st));ctx.restore()})}
 // full redraw of the page layer: only on page change, undo, erase, O/X, zoom — never while a stroke is being written
 function draw(){if(!D||!bg.width)return;ctx=bctx;ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#fff';ctx.fillRect(0,0,bg.width,bg.height);header();table();
   if(isTest(page)){prompts();if(!D.saved){txt('공부 페이지에서 [저장]을 누르면',HX[0]+27,rowY(9)+RH/2,3,SOFT,700,'center');txt('여기에 자동으로 채워져요',HX[0]+27,rowY(10)+RH/2,3,SOFT,700,'center')}}
@@ -265,14 +290,14 @@ function live(pred){lctx.clearRect(0,0,cv.width,cv.height);if(!cur||!cur.p)retur
   if(pred&&pred.length){const p=cur.p;lctx.beginPath();lctx.moveTo(p[p.length-2]*k,p[p.length-1]*k);pred.forEach(q=>lctx.lineTo(q[0]*k,q[1]*k));lctx.stroke()}}
 
 /* ---------- input ---------- */
-const snap=()=>{const h=hist[page]||(hist[page]=[]);h.push(JSON.stringify({it:D.pages[page],ox:D.ox[page]}));if(h.length>60)h.shift()};
+const snap=()=>{const h=hist[page]||(hist[page]=[]);h.push(JSON.stringify({it:D.pages[page],ox:D.ox[page],perm:D.perm&&D.perm[page]}));if(h.length>60)h.shift()};
 const changed=()=>{if(page==='study'&&!D.dirty){D.dirty=true;ui()}persist()};
 let rect0=null;const ptr=()=>rect0||(rect0=cv.getBoundingClientRect());
 function pt(e){const r=ptr();return[+((e.clientX-r.left)/r.width*PW).toFixed(2),+((e.clientY-r.top)/r.height*PH).toFixed(2)]}
 function erase(x,y){const a=D.pages[page],b=a.filter(s=>{for(let i=0;i<s.p.length;i+=2)if(Math.hypot(s.p[i]-x,s.p[i+1]-y)<2)return false;return true});if(b.length!==a.length){D.pages[page]=b;changed();redraw()}}
 function oxHit(x,y){if(y<rowY(0)||y>=rowY(ROWS))return-1;const c0=isTest(page)?85:87;for(let h=0;h<2;h++)if(x>=HX[h]+c0&&x<HX[h]+95)return h*20+Math.floor((y-rowY(0))/RH);return-1}
 let penUntil=0,tap=null;
-function toggleOX(oi){if(!isTest(page)){D.done[oi]?delete D.done[oi]:D.done[oi]=1;persist();redraw();return}snap();const o=D.ox[page],v=o[oi];if(!v)o[oi]='O';else if(v==='O')o[oi]='X';else delete o[oi];persist();redraw()}
+function toggleOX(oi){if(!isTest(page)){D.done[oi]?delete D.done[oi]:D.done[oi]=1;persist();redraw();return}snap();oi=order(page)[oi];const o=D.ox[page],v=o[oi];if(!v)o[oi]='O';else if(v==='O')o[oi]='X';else delete o[oi];persist();redraw()}
 function setTool(t){tool=t;$('eraser').classList.toggle('on',t==='eraser');$('pens').querySelectorAll('button').forEach(x=>x.classList.toggle('on',t==='pen'&&x.dataset.c===pen))}
 function startStroke(e,x,y){cv.setPointerCapture(e.pointerId);snap();
   if(tool==='eraser'){cur={erasing:true,id:e.pointerId,touch:e.pointerType==='touch'};erase(x,y);return}
@@ -339,8 +364,18 @@ $('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&
 $('pens').innerHTML=PENS.map(([c,n],i)=>`<button class="dot${i?'':' on'}" data-c="${c}" aria-label="${n} 펜"><i style="background:${c}"></i></button>`).join('');
 $('pens').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;pen=b.dataset.c;setTool('pen')});
 $('eraser').addEventListener('click',()=>setTool(tool==='eraser'?'pen':'eraser'));
-$('undo').addEventListener('click',()=>{const h=hist[page];if(!h||!h.length)return;const v=JSON.parse(h.pop());D.pages[page]=v.it;D.ox[page]=v.ox||{};changed();draw()});
-$('save').addEventListener('click',()=>{D.saved=JSON.parse(JSON.stringify(D.pages.study.filter(st=>st.c===PENS[0][0])));D.dirty=false;persist();ui();toast('검은 글씨만 R1~R10 첫 열에 복사했어요. 빨간 글씨는 공부 페이지 메모로 남아요.')});
+$('undo').addEventListener('click',()=>{const h=hist[page];if(!h||!h.length)return;const v=JSON.parse(h.pop());D.pages[page]=v.it;D.ox[page]=v.ox||{};if(v.perm)(D.perm||(D.perm={}))[page]=v.perm;changed();draw()});
+$('save').addEventListener('click',()=>{D.saved=JSON.parse(JSON.stringify(D.pages.study.filter(st=>st.c===PENS[0][0])));D.dirty=false;
+  let n=0;PAGES.slice(1).forEach(p=>{if(untouched(p)){(D.perm||(D.perm={}))[p]=newOrder();n++}});
+  persist();ui();toast(`검은 글씨만 복사했어요. 아직 안 푼 라운드 ${n}개는 순서를 섞었어요.`)});
+let shArm=0;$('shuffle').addEventListener('click',()=>{if(!isTest(page))return;const b=$('shuffle');
+  if(!untouched(page)&&!shArm){shArm=1;b.textContent='답도 같이 섞여요 · 한 번 더';setTimeout(()=>{shArm=0;b.textContent='🔀 섞기'},2500);return}
+  shArm=0;b.textContent='🔀 섞기';snap();reorder(page,newOrder());changed();draw();toast('순서를 섞었어요'+(D.pages[page].length?' · 쓴 답도 단어와 같이 옮겼어요':''))});
+$('endr').addEventListener('click',()=>{if(!isTest(page))return;D.ended=D.ended||{};
+  if(D.ended[page]){delete D.ended[page];persist();ui();draw();toast('라운드 종료를 취소했어요');return}
+  const words=Object.keys(wordGroups()).length||40,marked=Object.keys(D.ox[page]).length;
+  D.ended[page]=true;persist();ui();draw();
+  const left=Math.max(0,words-marked);toast(left?`${page} 종료 · O/X 안 한 단어 ${left}개`:`${page} 종료! 다음 라운드로 가세요`)});
 let armed=0;$('clear').addEventListener('click',()=>{const b=$('clear');if(!armed){armed=1;b.textContent='한 번 더 누르면 비워요';setTimeout(()=>{armed=0;b.textContent='이 페이지 비우기'},2500);return}
   armed=0;b.textContent='이 페이지 비우기';snap();D.pages[page]=[];D.ox[page]={};changed();draw()});
 $('back').addEventListener('click',()=>{location.hash='home'});
@@ -348,7 +383,8 @@ let tt;function toast(m){const t=$('toast');t.textContent=m;t.classList.add('sho
 
 function ui(){
   if(!D)return;const st=page==='study',sv=$('save');
-  sv.classList.toggle('hidden',!st);
+  sv.classList.toggle('hidden',!st);$('shuffle').classList.toggle('hidden',st);$('endr').classList.toggle('hidden',st);
+  const en=!st&&D.ended&&D.ended[page];$('endr').textContent=en?'종료됨 ✓':'라운드 종료';$('endr').classList.toggle('on',!!en);
   const ok=D.saved&&!D.dirty;sv.textContent=ok?'저장됨 ✓':'저장 → R1~R10 복사';sv.classList.toggle('on',!!ok);sv.classList.toggle('need',!!(D.saved&&D.dirty));
   const pi=PAGES.indexOf(page);$('prev').disabled=pi<=0;$('next').disabled=pi>=PAGES.length-1;
   $('tabs').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.p===page));
@@ -360,7 +396,7 @@ async function route(){
   const m=location.hash.match(/^#d(\d+)(?:-(R\d+|study))?$/);
   if(!m||+m[1]<1||+m[1]>DAYS){await flush();D=null;day=0;$('dayv').classList.add('hidden');document.body.classList.remove('locked');$('home').classList.remove('hidden');renderHome();return}
   const n=+m[1],p=m[2]&&PAGES.includes(m[2])?m[2]:'study';
-  if(n!==day){await flush();let d=null;try{d=await get('days',n)}catch(e){}D=d||blank();PAGES.forEach(q=>{D.pages[q]=D.pages[q]||[];D.ox[q]=D.ox[q]||{}});D.done=D.done||{};day=n;hist={}}
+  if(n!==day){await flush();let d=null;try{d=await get('days',n)}catch(e){}D=d||blank();PAGES.forEach(q=>{D.pages[q]=D.pages[q]||[];D.ox[q]=D.ox[q]||{}});D.done=D.done||{};D.perm=D.perm||{};D.ended=D.ended||{};day=n;hist={}}
   page=p;$('home').classList.add('hidden');$('dayv').classList.remove('hidden');document.body.classList.add('locked');ui();rect0=null;layout();
 }
 function go(p){location.hash=`d${day}${p==='study'?'':'-'+p}`}
