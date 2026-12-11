@@ -98,7 +98,7 @@ body.locked{position:fixed;inset:0;overflow:hidden;overscroll-behavior:none;touc
 <body>
 
 <main class="home" id="home">
-  <h1>VOCA 30 <small style="font-size:14px;color:var(--soft);font-weight:400">v15</small></h1>
+  <h1>VOCA 30 <small style="font-size:14px;color:var(--soft);font-weight:400">v16</small></h1>
   <p class="lead">Day를 골라 공부 페이지에 English와 뜻을 쓰고 저장하면 R1~R10 시험지 첫 열이 채워져요.</p>
   <div class="install hidden" id="install"><b>앱처럼 쓰려면</b> · 사파리 아래 공유 버튼 → <b>홈 화면에 추가</b>. 홈 화면 아이콘으로 열어야 기록이 오래 안전하게 남아요.</div>
   <div class="days" id="days"></div>
@@ -120,7 +120,7 @@ body.locked{position:fixed;inset:0;overflow:hidden;overscroll-behavior:none;touc
 <section id="dayv" class="hidden">
   <div class="top">
     <button id="back">← 목차</button>
-    <h2 id="dtitle">Day 1</h2><small style="color:var(--soft);font-size:11px">v15</small>
+    <h2 id="dtitle">Day 1</h2><small style="color:var(--soft);font-size:11px">v16</small>
     <span class="sep"></span>
     <div class="grp" id="pens" style="display:flex;gap:4px"></div>
     <button id="eraser">지우개</button>
@@ -143,8 +143,8 @@ body.locked{position:fixed;inset:0;overflow:hidden;overscroll-behavior:none;touc
 <div class="sheet hidden" id="cntDlg" role="dialog" aria-modal="true" aria-labelledby="cntT">
   <div class="box">
     <h3 id="cntT">Day 1 단어 수</h3>
-    <p>이 Day에서 외울 단어 개수만큼 칸이 생겨요. (1~55개)</p>
-    <div class="stp"><button id="cMinus" aria-label="하나 줄이기">−</button><input id="cIn" type="number" inputmode="numeric" min="1" max="55"><button id="cPlus" aria-label="하나 늘리기">+</button></div>
+    <p>이 Day에서 외울 단어 개수만큼 칸이 생겨요. (1~60개)</p>
+    <div class="stp"><button id="cMinus" aria-label="하나 줄이기">−</button><input id="cIn" type="number" inputmode="numeric" min="1" max="60"><button id="cPlus" aria-label="하나 늘리기">+</button></div>
     <div class="chips" id="cChips"></div>
     <p id="cWarn" class="warn hidden"></p>
     <div class="row"><button id="cCancel">취소</button><button id="cOk" class="act on">확인</button></div>
@@ -155,8 +155,8 @@ body.locked{position:fixed;inset:0;overflow:hidden;overscroll-behavior:none;touc
 <script>
 {
 const DAYS=30,NR=10;
-const PW=210,PH=297,TOP=30,HH=9,BOT=286,RH0=(BOT-TOP-HH)/20,HX=[10,105],MAXW=55;
-// words in the open Day: NW words over two halves of ROWS rows. Up to 40 keeps the usual row height; 41–55 gets slightly shorter rows.
+const PW=210,PH=297,TOP=30,HH=9,BOT=286,RH0=(BOT-TOP-HH)/20,HX=[10,105],MAXW=60;
+// words in the open Day: NW words over two halves of ROWS rows. Up to 40 keeps the usual row height; 41–60 gets slightly shorter rows.
 let NW=40,ROWS=20,RH=RH0,OFF=0,COUNTS={};
 function setCount(n){NW=Math.max(1,Math.min(MAXW,n||40));ROWS=Math.ceil(NW/2);RH=Math.min(RH0,(BOT-TOP-HH)/ROWS)}
 const cntOf=n=>COUNTS[n]||40;
@@ -225,7 +225,7 @@ $('imp').addEventListener('change',async e=>{const f=e.target.files[0];e.target.
 
 /* ---------- word count per Day ---------- */
 let cDay=0,cData=null;
-$('cChips').innerHTML=[10,20,30,40,50,55].map(v=>`<button data-v="${v}">${v}</button>`).join('');
+$('cChips').innerHTML=[10,20,30,40,50,60].map(v=>`<button data-v="${v}">${v}</button>`).join('');
 function cVal(){return Math.max(1,Math.min(MAXW,parseInt($('cIn').value)||0))}
 function cCheck(){const v=cVal(),old=cData.count||40,ink=PAGES.some(p=>(cData.pages[p]||[]).length);let w='';
   if(ink&&v!==old){if((old<=40)!==(v<=40)||(old>40&&v>40))w='칸 높이가 바뀌어서 이미 쓴 글씨가 칸과 조금 어긋날 수 있어요.';
