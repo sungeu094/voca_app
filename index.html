@@ -34,6 +34,17 @@ button.on{background:var(--ink);color:var(--bar);border-color:var(--ink)}
 .dwrap .day{width:100%}
 .fin{position:absolute;top:10px;right:10px;min-height:34px;padding:0 10px;font-size:13px;font-weight:700;border-radius:999px;background:var(--tile)}
 .fin.on{background:#1E9E5A;border-color:#1E9E5A;color:#fff}
+.dwrap .bar{margin-right:64px}
+.cnt{position:absolute;right:10px;bottom:9px;min-height:30px;padding:0 9px;font-size:12px;border-radius:999px;background:var(--tile)}
+.sheet{position:fixed;inset:0;z-index:20;background:rgba(15,20,28,.45);display:grid;place-items:center;padding:20px}
+.sheet .box{background:var(--bar);color:var(--ink);border-radius:18px;padding:20px;width:min(380px,100%);box-shadow:0 20px 60px rgba(0,0,0,.3)}
+.sheet h3{margin:0 0 4px;font-size:18px}.sheet p{margin:0 0 14px;color:var(--soft);font-size:13px}
+.stp{display:flex;align-items:center;gap:10px;justify-content:center;margin:6px 0 14px}
+.stp button{width:52px;justify-content:center;font-size:22px}
+.stp input{width:90px;text-align:center;font:inherit;font-size:28px;font-weight:700;border:1px solid var(--line);border-radius:12px;min-height:52px;background:transparent;color:var(--ink)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-bottom:12px}
+.warn{color:var(--red)!important}
+.sheet .row{justify-content:flex-end}
 .dwrap.complete .day{border-color:#1E9E5A;background:light-dark(#EAF7EF,#17291F)}
 .dwrap.complete .bar i{background:#1E9E5A}
 .day .meta{font-size:13px;color:var(--soft)}
@@ -87,7 +98,7 @@ body.locked{position:fixed;inset:0;overflow:hidden;overscroll-behavior:none;touc
 <body>
 
 <main class="home" id="home">
-  <h1>VOCA 30 <small style="font-size:14px;color:var(--soft);font-weight:400">v13</small></h1>
+  <h1>VOCA 30 <small style="font-size:14px;color:var(--soft);font-weight:400">v14</small></h1>
   <p class="lead">Day를 골라 공부 페이지에 English와 뜻을 쓰고 저장하면 R1~R10 시험지 첫 열이 채워져요.</p>
   <div class="install hidden" id="install"><b>앱처럼 쓰려면</b> · 사파리 아래 공유 버튼 → <b>홈 화면에 추가</b>. 홈 화면 아이콘으로 열어야 기록이 오래 안전하게 남아요.</div>
   <div class="days" id="days"></div>
@@ -109,7 +120,7 @@ body.locked{position:fixed;inset:0;overflow:hidden;overscroll-behavior:none;touc
 <section id="dayv" class="hidden">
   <div class="top">
     <button id="back">← 목차</button>
-    <h2 id="dtitle">Day 1</h2><small style="color:var(--soft);font-size:11px">v13</small>
+    <h2 id="dtitle">Day 1</h2><small style="color:var(--soft);font-size:11px">v14</small>
     <span class="sep"></span>
     <div class="grp" id="pens" style="display:flex;gap:4px"></div>
     <button id="eraser">지우개</button>
@@ -129,12 +140,28 @@ body.locked{position:fixed;inset:0;overflow:hidden;overscroll-behavior:none;touc
   </div>
   <div class="stage" id="stage"><div class="paper" id="paper"><canvas id="bg"></canvas><canvas id="cv"></canvas></div></div>
 </section>
+<div class="sheet hidden" id="cntDlg" role="dialog" aria-modal="true" aria-labelledby="cntT">
+  <div class="box">
+    <h3 id="cntT">Day 1 단어 수</h3>
+    <p>이 Day에서 외울 단어 개수만큼 칸이 생겨요. (1~50개)</p>
+    <div class="stp"><button id="cMinus" aria-label="하나 줄이기">−</button><input id="cIn" type="number" inputmode="numeric" min="1" max="50"><button id="cPlus" aria-label="하나 늘리기">+</button></div>
+    <div class="chips" id="cChips"></div>
+    <p id="cWarn" class="warn hidden"></p>
+    <div class="row"><button id="cCancel">취소</button><button id="cOk" class="act on">확인</button></div>
+  </div>
+</div>
 <div class="toast" id="toast"></div>
 
 <script>
 {
 const DAYS=30,NR=10;
-const PW=210,PH=297,TOP=30,HH=9,ROWS=20,BOT=286,RH=(BOT-TOP-HH)/ROWS,HX=[10,105];
+const PW=210,PH=297,TOP=30,HH=9,BOT=286,RH0=(BOT-TOP-HH)/20,HX=[10,105],MAXW=50;
+// words in the open Day: NW words over two halves of ROWS rows. Up to 40 keeps the usual row height; 41–50 gets slightly shorter rows.
+let NW=40,ROWS=20,RH=RH0,OFF=0,COUNTS={};
+function setCount(n){NW=Math.max(1,Math.min(MAXW,n||40));ROWS=Math.ceil(NW/2);RH=Math.min(RH0,(BOT-TOP-HH)/ROWS)}
+const cntOf=n=>COUNTS[n]||40;
+async function loadCounts(){let m={};try{m=await all('meta')}catch(e){}COUNTS={};for(let n=1;n<=DAYS;n++)if(m[n]&&m[n].count)COUNTS[n]=m[n].count;return m}
+const offsetOf=n=>{let o=0;for(let i=1;i<n;i++)o+=cntOf(i);return o};
 const BLUE='#3D6FB6',BLUEBG='#E6EEF9',ORG='#D9822B',ORGBG='#FBEEDD',NAVY='#2F3A4A',GRID='#C9CCD1',SOFT='#8A8F98',BASE='#EEF0F2',RED='#D93B30';
 const FONT='-apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif';
 const STUDY=[['#',7],['English',40],['뜻',40],['완료',8]];
@@ -161,7 +188,7 @@ const blank=()=>{const pages={},ox={};PAGES.forEach(p=>{pages[p]=[];ox[p]={}});r
 let D=null,day=0,page='study',hist={},timer=null;
 function summary(d){let done=0;for(let r=1;r<=NR;r++)if((d.ended&&d.ended['R'+r])||Object.keys(d.ox['R'+r]||{}).length)done=r;
   let wrong=0;if(done){const o=d.ox['R'+done];wrong=Object.values(o).filter(v=>v==='X').length}
-  return{saved:!!d.saved,done,wrong,words:(d.pages.study||[]).length>0,complete:!!d.complete}}
+  return{saved:!!d.saved,done,wrong,words:(d.pages.study||[]).length>0,complete:!!d.complete,count:d.count||40}}
 function persist(){clearTimeout(timer);timer=setTimeout(flush,1500)}
 async function flush(){clearTimeout(timer);if(!D||!day)return;try{await put('days',day,D);await put('meta',day,summary(D))}catch(e){toast('저장 공간 오류: '+e.message)}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flush()});
@@ -169,13 +196,15 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 /* ---------- home ---------- */
 async function renderHome(){
   let meta={};try{meta=await all('meta')}catch(e){}
+  meta=await loadCounts();
   $('days').innerHTML=Array.from({length:DAYS},(_,i)=>{const n=i+1,m=meta[n]||{};
     const st=m.complete?(m.done?`다 외웠어요 · R${m.done}까지`:'다 외웠어요'):!m.words?'시작 전':!m.saved?'공부 중':m.done?`R${m.done} 완료`:'저장됨 · 시험 전';
-    return `<div class="dwrap${m.complete?' complete':''}"><button class="day" data-d="${n}"><b>DAY ${String(n).padStart(2,'0')}</b><span class="meta">${st}${!m.complete&&m.done&&m.wrong?` · <span class="wr">틀림 ${m.wrong}</span>`:''}</span><span class="bar"><i style="width:${m.complete?100:(m.done||0)/NR*100}%"></i></span></button><button class="fin${m.complete?' on':''}" data-f="${n}" aria-label="Day ${n} 완료">${m.complete?'완료 ✓':'완료'}</button></div>`}).join('');
+    return `<div class="dwrap${m.complete?' complete':''}"><button class="day" data-d="${n}"><b>DAY ${String(n).padStart(2,'0')}</b><span class="meta">${st}${!m.complete&&m.done&&m.wrong?` · <span class="wr">틀림 ${m.wrong}</span>`:''}</span><span class="bar"><i style="width:${m.complete?100:(m.done||0)/NR*100}%"></i></span></button><button class="fin${m.complete?' on':''}" data-f="${n}" aria-label="Day ${n} 완료">${m.complete?'완료 ✓':'완료'}</button><button class="cnt" data-c="${n}" aria-label="Day ${n} 단어 수">${cntOf(n)}단어</button></div>`}).join('');
   const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
   $('install').classList.toggle('hidden',!!standalone);
 }
 $('days').addEventListener('click',async e=>{
+  const cb=e.target.closest('.cnt');if(cb){openCount(+cb.dataset.c);return}
   const f=e.target.closest('.fin');
   if(f){const n=+f.dataset.f;let d=null;try{d=await get('days',n)}catch(err){}d=d||blank();d.complete=!d.complete;
     await put('days',n,d);await put('meta',n,summary(d));toast(d.complete?`Day ${n} 완료! 다 외웠어요`:`Day ${n} 완료를 취소했어요`);renderHome();return}
@@ -193,6 +222,28 @@ $('imp').addEventListener('change',async e=>{const f=e.target.files[0];e.target.
   try{const data=JSON.parse(await f.text());if(data.app!=='voca30'||!data.days)throw new Error('VOCA 30 백업 파일이 아니에요');
     for(const[k,v]of Object.entries(data.days)){await put('days',+k,v);await put('meta',+k,summary(v))}
     toast('백업을 불러왔어요');renderHome()}catch(err){toast('불러오기 실패: '+err.message)}});
+
+/* ---------- word count per Day ---------- */
+let cDay=0,cData=null;
+$('cChips').innerHTML=[10,20,25,30,40,50].map(v=>`<button data-v="${v}">${v}</button>`).join('');
+function cVal(){return Math.max(1,Math.min(MAXW,parseInt($('cIn').value)||0))}
+function cCheck(){const v=cVal(),old=cData.count||40,ink=PAGES.some(p=>(cData.pages[p]||[]).length);let w='';
+  if(ink&&v!==old){if((old<=40)!==(v<=40)||(old>40&&v>40))w='칸 높이가 바뀌어서 이미 쓴 글씨가 칸과 조금 어긋날 수 있어요.';
+    if(v<old)w=(w?w+' ':'')+`${v+1}번 이후 줄은 숨겨져요 (지워지지는 않아요).`}
+  $('cWarn').textContent=w;$('cWarn').classList.toggle('hidden',!w)}
+async function openCount(n){cDay=n;cData=null;try{cData=await get('days',n)}catch(e){}cData=cData||blank();
+  $('cntT').textContent=`Day ${n} 단어 수`;$('cIn').value=cData.count||40;cCheck();$('cntDlg').classList.remove('hidden');$('cIn').focus({preventScroll:true})}
+const cClose=()=>$('cntDlg').classList.add('hidden');
+$('cMinus').addEventListener('click',()=>{$('cIn').value=cVal()-1;$('cIn').value=cVal();cCheck()});
+$('cPlus').addEventListener('click',()=>{$('cIn').value=cVal()+1;$('cIn').value=cVal();cCheck()});
+$('cIn').addEventListener('input',cCheck);
+$('cChips').addEventListener('click',e=>{const b=e.target.closest('button');if(b){$('cIn').value=b.dataset.v;cCheck()}});
+$('cCancel').addEventListener('click',cClose);
+$('cntDlg').addEventListener('click',e=>{if(e.target.id==='cntDlg')cClose()});
+$('cOk').addEventListener('click',async()=>{const v=cVal();cData.count=v;
+  // rounds nobody has touched get a fresh order for the new size
+  PAGES.slice(1).forEach(p=>{const touched=(cData.ended&&cData.ended[p])||(cData.pages[p]||[]).length||Object.keys(cData.ox[p]||{}).length;if(!touched&&cData.perm)delete cData.perm[p]});
+  await put('days',cDay,cData);await put('meta',cDay,summary(cData));cClose();toast(`Day ${cDay}: ${v}단어`);renderHome()});
 
 let rArm=0;$('reset').addEventListener('click',async()=>{const b=$('reset');
   if(!rArm){rArm=1;b.textContent='정말 다 지울까요? 한 번 더 누르면 삭제';setTimeout(()=>{rArm=0;b.textContent='전체 초기화'},4000);return}
@@ -229,7 +280,7 @@ function prevMark(i,n){if(n<=NR){return n>1?D.ox['R'+(n-1)][i]||null:null}
 function header(){
   const dd=String(day).padStart(2,'0');
   txt(page==='study'?`DAY ${dd}`:`DAY ${dd} · R${rnum(page)}`,10,13.5,6.6,NAVY,700);
-  txt(page==='study'?`공부 · ${(day-1)*40+1}–${day*40}번`:(ke(page)?'한→영 · 뜻 보고 영어 쓰기':'영→한 · 영어 보고 뜻 쓰기'),10,20,2.9,SOFT);
+  txt(page==='study'?`공부 · ${OFF+1}–${OFF+NW}번`:(ke(page)?'한→영 · 뜻 보고 영어 쓰기':'영→한 · 영어 보고 뜻 쓰기'),10,20,2.9,SOFT);
   line(10,23.5,200,23.5,NAVY,.45);
 }
 function oxMark(cx,cy,v){
@@ -238,22 +289,22 @@ function oxMark(cx,cy,v){
   else{ctx.beginPath();ctx.arc(cx*k,cy*k,2.6*k,0,7);ctx.strokeStyle='#DCE0E5';ctx.lineWidth=.3*k;ctx.setLineDash([.8*k,.8*k]);ctx.stroke();ctx.setLineDash([])}
 }
 /* ---------- word order per round: perm[slot] = word index; O/X is stored per word ---------- */
-const ident=()=>Array.from({length:40},(_,i)=>i);
-const order=p=>(D.perm&&D.perm[p])||ident();
-const slotXY=j=>[HX[j<20?0:1],rowY(j%20)];
+const ident=()=>Array.from({length:NW},(_,i)=>i);
+const order=p=>{const o=D.perm&&D.perm[p];return o&&o.length===NW?o:ident()};
+const slotXY=j=>[HX[j<ROWS?0:1],rowY(j%ROWS)];
 function rnd(n){const a=new Uint32Array(1);crypto.getRandomValues(a);return a[0]%n}
 function shuffled(words){const a=words.slice();for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a}
 // saved ink grouped by word: {w: {en:[strokes], ko:[strokes]}}
 let groupsFor=null,groups=null;
 function wordGroups(){if(groupsFor===D.saved)return groups;groupsFor=D.saved;groups={};
   (D.saved||[]).forEach(st=>{const[cx,cy]=center(st);if(cy<rowY(0)||cy>=rowY(ROWS))return;const h=cx<105?0:1,rel=cx-HX[h],r=Math.floor((cy-rowY(0))/RH);
-    const col=rel>=7&&rel<47?'en':rel>=47&&rel<87?'ko':null;if(!col)return;const w=h*20+r;(groups[w]||(groups[w]={en:[],ko:[]}))[col].push(st)});return groups}
+    const col=rel>=7&&rel<47?'en':rel>=47&&rel<87?'ko':null;if(!col)return;const w=h*ROWS+r;if(r>=ROWS||w>=NW)return;(groups[w]||(groups[w]={en:[],ko:[]}))[col].push(st)});return groups}
 // a new random order: words that have ink first (shuffled), empty rows after
 function newOrder(){const g=wordGroups(),filled=ident().filter(w=>g[w]),empty=ident().filter(w=>!g[w]);return shuffled(filled).concat(empty)}
 // reorder a round and carry the answers written on it along with their words
 function reorder(p,next){const prev=order(p),where={};next.forEach((w,j)=>where[w]=j);
   D.pages[p]=D.pages[p].map(st=>{const[cx,cy]=center(st);if(cy<rowY(0)||cy>=rowY(ROWS))return st;
-    const h=cx<105?0:1,j=h*20+Math.floor((cy-rowY(0))/RH),nj=where[prev[j]];if(nj===j)return st;
+    const h=cx<105?0:1,j=h*ROWS+Math.floor((cy-rowY(0))/RH),nj=where[prev[j]];if(nj===undefined||nj===j)return st;
     const[ax,ay]=slotXY(j),[bx,by]=slotXY(nj),dx=bx-ax,dy=by-ay;return{...st,p:st.p.map((v,i)=>+(v+(i%2?dy:dx)).toFixed(2))}});
   (D.perm||(D.perm={}))[p]=next}
 const untouched=p=>!(D.ended&&D.ended[p])&&!D.pages[p].length&&!Object.keys(D.ox[p]).length;
@@ -262,7 +313,7 @@ function table(){
   const t=isTest(page),cols=t?TEST:STUDY,k2=t&&ke(page),n=t?rnum(page):NR+1;
   HX.forEach((x0,hi)=>{
     const ord=t?order(page):ident();
-    for(let r=0;r<ROWS;r++){const i=ord[hi*20+r],m=prevMark(i,n);
+    for(let r=0;r<ROWS;r++){if(hi*ROWS+r>=NW){rect(x0,rowY(r),95,RH,'#F4F5F7');continue}const i=ord[hi*ROWS+r],m=prevMark(i,n);
       if(m)rect(x0,rowY(r),7,RH,m==='X'?'rgba(217,59,48,.24)':'rgba(61,111,182,.16)');
       if(t&&D.ox[page][i]==='X')rect(x0+CO,rowY(r),8,RH,'#FDECEA')}
     let x=x0;
@@ -274,8 +325,8 @@ function table(){
     for(let r=0;r<=ROWS;r++)line(x0,rowY(r),x0+95,rowY(r),GRID,.2);
     line(x0,TOP,x0+95,TOP,GRID,.2);
     x=x0;[0,...cols.map(c=>c[1])].forEach((w,i)=>{x+=w;const th=(!t&&i===1)||(t&&i===2);line(x,TOP,x,rowY(ROWS),th?NAVY:GRID,th?.5:.2)});
-    for(let r=0;r<ROWS;r++){const i=ord[hi*20+r],yy=rowY(r),m=prevMark(i,n),mc=m==='X'?RED:BLUE;
-      txt(String((day-1)*40+i+1),x0+3.5,yy+RH/2-(m?1.4:0),2.5,m?mc:SOFT,m?700:400,'center');
+    for(let r=0;r<ROWS;r++){if(hi*ROWS+r>=NW)continue;const i=ord[hi*ROWS+r],yy=rowY(r),m=prevMark(i,n),mc=m==='X'?RED:BLUE;
+      txt(String(OFF+i+1),x0+3.5,yy+RH/2-(m?1.4:0),2.5,m?mc:SOFT,m?700:400,'center');
       if(m)txt(m,x0+3.5,yy+RH/2+2.4,2.4,mc,700,'center');
       if(t)oxMark(x0+CO+4,yy+RH/2,D.ox[page][i]);
       else if(D.done[i]){rect(x0+88.6,yy+RH/2-2.4,4.8,4.8,'#1E9E5A');ctx.beginPath();ctx.moveTo((x0+89.7)*k,(yy+RH/2)*k);ctx.lineTo((x0+90.7)*k,(yy+RH/2+1.2)*k);ctx.lineTo((x0+92.4)*k,(yy+RH/2-1.3)*k);ctx.strokeStyle='#fff';ctx.lineWidth=.6*k;ctx.lineCap=ctx.lineJoin='round';ctx.stroke()}
@@ -301,7 +352,7 @@ function prompts(){if(!D.saved)return;const g=wordGroups(),ord=order(page),q=ke(
     if(showAns&&grp[a].length)cell(grp[a],w,a,j,CK,22)})}
 // full redraw of the page layer: only on page change, undo, erase, O/X, zoom — never while a stroke is being written
 function draw(){if(!D||!bg.width)return;ctx=bctx;ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#fff';ctx.fillRect(0,0,bg.width,bg.height);header();table();
-  if(isTest(page)){prompts();if(!D.saved){txt('공부 페이지에서 [저장]을 누르면',HX[0]+27,rowY(9)+RH/2,3,SOFT,700,'center');txt('여기에 자동으로 채워져요',HX[0]+27,rowY(10)+RH/2,3,SOFT,700,'center')}}
+  if(isTest(page)){prompts();if(!D.saved){txt('공부 페이지에서 [저장]을 누르면',HX[0]+27,rowY(Math.max(0,Math.floor(ROWS/2)-1))+RH/2,3,SOFT,700,'center');txt('여기에 자동으로 채워져요',HX[0]+27,rowY(Math.floor(ROWS/2))+RH/2,3,SOFT,700,'center')}}
   D.pages[page].forEach(s=>ink(s));lctx.clearRect(0,0,cv.width,cv.height)}
 let rq=0;const redraw=()=>{if(!rq)rq=requestAnimationFrame(()=>{rq=0;draw()})};
 // live layer: just the stroke in progress (+ the predicted tip), cheap to redraw on every pencil sample
@@ -314,7 +365,7 @@ const changed=()=>{if(page==='study'&&!D.dirty){D.dirty=true;ui()}persist()};
 let rect0=null;const ptr=()=>rect0||(rect0=cv.getBoundingClientRect());
 function pt(e){const r=ptr();return[+((e.clientX-r.left)/r.width*PW).toFixed(2),+((e.clientY-r.top)/r.height*PH).toFixed(2)]}
 function erase(x,y){const a=D.pages[page],b=a.filter(s=>{for(let i=0;i<s.p.length;i+=2)if(Math.hypot(s.p[i]-x,s.p[i+1]-y)<2)return false;return true});if(b.length!==a.length){D.pages[page]=b;changed();redraw()}}
-function oxHit(x,y){if(y<rowY(0)||y>=rowY(ROWS))return-1;const c0=87;for(let h=0;h<2;h++)if(x>=HX[h]+c0&&x<HX[h]+95)return h*20+Math.floor((y-rowY(0))/RH);return-1}
+function oxHit(x,y){if(y<rowY(0)||y>=rowY(ROWS))return-1;const c0=87;for(let h=0;h<2;h++)if(x>=HX[h]+c0&&x<HX[h]+95){const j=h*ROWS+Math.floor((y-rowY(0))/RH);return j<NW?j:-1}return-1}
 let penUntil=0,tap=null;
 function toggleOX(oi){if(!isTest(page)){D.done[oi]?delete D.done[oi]:D.done[oi]=1;persist();redraw();return}snap();oi=order(page)[oi];const o=D.ox[page],v=o[oi];if(!v)o[oi]='O';else if(v==='O')o[oi]='X';else delete o[oi];persist();redraw()}
 function setTool(t){tool=t;$('eraser').classList.toggle('on',t==='eraser');$('pens').querySelectorAll('button').forEach(x=>x.classList.toggle('on',t==='pen'&&x.dataset.c===pen))}
@@ -394,7 +445,7 @@ let shArm=0;$('shuffle').addEventListener('click',()=>{if(!isTest(page))return;c
   shArm=0;b.textContent='🔀 섞기';snap();reorder(page,newOrder());changed();draw();toast('순서를 섞었어요'+(D.pages[page].length?' · 쓴 답도 단어와 같이 옮겼어요':''))});
 $('endr').addEventListener('click',()=>{if(!isTest(page))return;D.ended=D.ended||{};
   if(D.ended[page]){delete D.ended[page];persist();ui();draw();toast('라운드 종료를 취소했어요');return}
-  const words=Object.keys(wordGroups()).length||40,marked=Object.keys(D.ox[page]).length;
+  const words=Object.keys(wordGroups()).length||NW,marked=Object.keys(D.ox[page]).length;
   D.ended[page]=true;persist();ui();draw();
   const left=Math.max(0,words-marked);toast(left?`${page} 종료 · O/X 안 한 단어 ${left}개`:`${page} 종료! 다음 라운드로 가세요`)});
 let armed=0;$('clear').addEventListener('click',()=>{const b=$('clear');if(!armed){armed=1;b.textContent='한 번 더 누르면 비워요';setTimeout(()=>{armed=0;b.textContent='이 페이지 비우기'},2500);return}
@@ -417,7 +468,7 @@ async function route(){
   const m=location.hash.match(/^#d(\d+)(?:-(R\d+|study))?$/);
   if(!m||+m[1]<1||+m[1]>DAYS){await flush();D=null;day=0;$('dayv').classList.add('hidden');document.body.classList.remove('locked');$('home').classList.remove('hidden');renderHome();return}
   const n=+m[1],p=m[2]&&PAGES.includes(m[2])?m[2]:'study';
-  if(n!==day){await flush();let d=null;try{d=await get('days',n)}catch(e){}D=d||blank();PAGES.forEach(q=>{D.pages[q]=D.pages[q]||[];D.ox[q]=D.ox[q]||{}});D.done=D.done||{};D.perm=D.perm||{};D.ended=D.ended||{};day=n;hist={}}
+  if(n!==day){await flush();let d=null;try{d=await get('days',n)}catch(e){}D=d||blank();PAGES.forEach(q=>{D.pages[q]=D.pages[q]||[];D.ox[q]=D.ox[q]||{}});D.done=D.done||{};D.perm=D.perm||{};D.ended=D.ended||{};day=n;hist={};await loadCounts();setCount(D.count||40);OFF=offsetOf(n)}
   if(p!==page)showAns=false;page=p;$('home').classList.add('hidden');$('dayv').classList.remove('hidden');document.body.classList.add('locked');ui();rect0=null;layout();
 }
 function go(p){location.hash=`d${day}${p==='study'?'':'-'+p}`}
