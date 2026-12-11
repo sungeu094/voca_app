@@ -81,7 +81,7 @@ body.locked{position:fixed;inset:0;overflow:hidden;overscroll-behavior:none;touc
 <body>
 
 <main class="home" id="home">
-  <h1>VOCA 30 <small style="font-size:14px;color:var(--soft);font-weight:400">v8</small></h1>
+  <h1>VOCA 30 <small style="font-size:14px;color:var(--soft);font-weight:400">v9</small></h1>
   <p class="lead">Day를 골라 공부 페이지에 English와 뜻을 쓰고 저장하면 R1~R10 시험지 첫 열이 채워져요.</p>
   <div class="install hidden" id="install"><b>앱처럼 쓰려면</b> · 사파리 아래 공유 버튼 → <b>홈 화면에 추가</b>. 홈 화면 아이콘으로 열어야 기록이 오래 안전하게 남아요.</div>
   <div class="days" id="days"></div>
@@ -103,7 +103,7 @@ body.locked{position:fixed;inset:0;overflow:hidden;overscroll-behavior:none;touc
 <section id="dayv" class="hidden">
   <div class="top">
     <button id="back">← 목차</button>
-    <h2 id="dtitle">Day 1</h2><small style="color:var(--soft);font-size:11px">v8</small>
+    <h2 id="dtitle">Day 1</h2><small style="color:var(--soft);font-size:11px">v9</small>
     <span class="sep"></span>
     <div class="grp" id="pens" style="display:flex;gap:4px"></div>
     <button id="eraser">지우개</button>
@@ -245,7 +245,7 @@ function table(){
       else rect(x0+89,yy+RH/2-2,4,4,null,GRID,.3)}
   });
   line(105,TOP,105,rowY(ROWS),NAVY,.6);
-  txt(page==='study'?'다 쓰면 [저장 → R1~R10 복사]  ·  외운 단어는 완료 칸 톡  ·  # 칸 = 마지막 라운드 결과 (빨강 X · 파랑 O)':
+  txt(page==='study'?'펜슬로 쓰기 · 손가락은 누르기·확대·이동  ·  다 쓰면 [저장 → R1~R10 복사]  ·  # 칸 = 마지막 라운드 결과':
     `# 칸 = 이전 라운드 결과  ·  답 쓰고 위의 '공부' 버튼으로 확인 → O/X 칸을 톡 누르기  ·  틀린 건 빨간 펜으로`,10,290.5,2.6,SOFT);
 }
 function ink(s,dx,c){c=c||ctx;dx=dx||0;const p=s.p,n=p.length/2;c.strokeStyle=s.c;c.lineWidth=s.w*k;c.lineCap=c.lineJoin='round';c.beginPath();
@@ -280,11 +280,14 @@ function startStroke(e,x,y){cv.setPointerCapture(e.pointerId);snap();
 function dropStroke(){if(!cur)return;if(cur.p)hist[page].pop();cur=null;lctx.clearRect(0,0,cv.width,cv.height)}
 
 /* two fingers: pinch to zoom (100%–400%) and drag to move; a quick two-finger tap toggles the eraser */
-const touches=new Map();let pinch=null;
+const touches=new Map();let pinch=null,pan=null;
 stage.addEventListener('pointerdown',e=>{if(e.pointerType!=='touch'||Date.now()<penUntil)return;touches.set(e.pointerId,{x:e.clientX,y:e.clientY});
-  if(touches.size===2){if(cur&&cur.touch)dropStroke();tap=null;const[a,b]=[...touches.values()],sr=stage.getBoundingClientRect();
+  if(touches.size===1&&z>1.01){const sr=stage.getBoundingClientRect();pan={id:e.pointerId,x0:e.clientX,y0:e.clientY,tx0:tx,ty0:ty,on:false}}
+  if(touches.size===2){pan=null;if(cur&&cur.touch)dropStroke();tap=null;const[a,b]=[...touches.values()],sr=stage.getBoundingClientRect();
     pinch={d0:Math.hypot(a.x-b.x,a.y-b.y)||1,mx0:(a.x+b.x)/2-sr.left,my0:(a.y+b.y)/2-sr.top,z0:z,tx0:tx,ty0:ty,t0:Date.now(),moved:false,sr}}},true);
 stage.addEventListener('pointermove',e=>{if(!touches.has(e.pointerId))return;touches.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(pan&&e.pointerId===pan.id&&!pinch){const dx=e.clientX-pan.x0,dy=e.clientY-pan.y0;if(!pan.on&&Math.hypot(dx,dy)>8){pan.on=true;tap=null}
+    if(pan.on){tx=pan.tx0+dx;ty=pan.ty0+dy;clampPan(W0*z,H0*z);paper.style.transform=`translate(${tx-pan.tx0}px,${ty-pan.ty0}px)`}return}
   if(!pinch||touches.size<2)return;const[a,b]=[...touches.values()],P=pinch;
   const d=Math.hypot(a.x-b.x,a.y-b.y),mx=(a.x+b.x)/2-P.sr.left,my=(a.y+b.y)/2-P.sr.top;
   if(Math.abs(d-P.d0)>12||Math.hypot(mx-P.mx0,my-P.my0)>12)P.moved=true;
@@ -292,6 +295,7 @@ stage.addEventListener('pointermove',e=>{if(!touches.has(e.pointerId))return;tou
   z=nz;tx=mx-(P.mx0-P.tx0)*f;ty=my-(P.my0-P.ty0)*f;clampPan(W0*z,H0*z);
   paper.style.transform=`translate(${tx-P.tx0}px,${ty-P.ty0}px) scale(${z/P.z0})`;$('zoom').textContent=Math.round(z*100)+'%'},true);
 const tEnd=e=>{if(!touches.delete(e.pointerId))return;
+  if(pan&&e.pointerId===pan.id){const P=pan;pan=null;if(P.on){rect0=null;layout()}return}
   if(pinch&&touches.size<2){const P=pinch;pinch=null;
     if(!P.moved&&Date.now()-P.t0<350){z=P.z0;tx=P.tx0;ty=P.ty0;paper.style.transform='';setTool(tool==='eraser'?'pen':'eraser');toast(tool==='eraser'?'지우개':'펜')}
     else{rect0=null;layout()}}};
@@ -302,6 +306,7 @@ cv.addEventListener('pointerdown',e=>{
   if(e.pointerType==='touch'&&(Date.now()<penUntil||touches.size>1))return;  // palm while writing / second finger
   rect0=cv.getBoundingClientRect();const[x,y]=pt(e),oi=oxHit(x,y);
   if(oi>=0){tap={id:e.pointerId,x,y,t:Date.now(),oi};return}                  // O/X & 완료 column: tap only
+  if(e.pointerType==='touch')return;                                          // pencil only: finger never writes
   if(!cur)startStroke(e,x,y)});
 cv.addEventListener('pointermove',e=>{
   if(tap&&e.pointerId===tap.id){const[x,y]=pt(e);if(Math.hypot(x-tap.x,y-tap.y)>3)tap=null}
