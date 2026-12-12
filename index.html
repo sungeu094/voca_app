@@ -55,6 +55,9 @@ button.on{background:var(--ink);color:var(--bar);border-color:var(--ink)}
 .sec h2{font-size:18px;margin:0 0 8px}
 .sec p{color:var(--soft);margin:0 0 12px;max-width:68ch}
 .row{display:flex;flex-wrap:wrap;gap:8px}
+.todo{background:var(--tile);border:1px solid #A8DDBD;border-radius:14px;padding:12px 14px;margin-bottom:16px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.todo b{margin-right:4px}
+.todo button{min-height:38px;border-color:#A8DDBD;color:#1E9E5A;font-weight:700}
 .install{background:var(--tile);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:20px}
 
 /* day: fixed full screen so nothing scrolls or wobbles while writing */
@@ -85,6 +88,8 @@ body.locked{position:fixed;inset:0;overflow:hidden;overscroll-behavior:none;touc
 .tabs .e{color:var(--org);border-color:#EFCB9F;background:light-dark(#FBEEDD,#3A2C1C)}
 .tabs .on.s{background:var(--ink);color:var(--bar);border-color:var(--ink)}
 .tabs .on.k{background:var(--blue);color:#fff;border-color:var(--blue)}
+.tabs .v{color:#1E9E5A;border-color:#A8DDBD;background:light-dark(#E3F4EA,#17291F)}
+.tabs .on.v{background:#1E9E5A;color:#fff;border-color:#1E9E5A}
 .tabs .on.e{background:var(--org);color:#fff;border-color:var(--org)}
 .stage{flex:1 1 auto;position:relative;overflow:hidden;touch-action:none}
 .paper{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.12),0 8px 30px rgba(0,0,0,.12);border-radius:3px}
@@ -98,9 +103,10 @@ body.locked{position:fixed;inset:0;overflow:hidden;overscroll-behavior:none;touc
 <body>
 
 <main class="home" id="home">
-  <h1>VOCA 30 <small style="font-size:14px;color:var(--soft);font-weight:400">v16</small></h1>
+  <h1>VOCA 30 <small style="font-size:14px;color:var(--soft);font-weight:400">v17</small></h1>
   <p class="lead">Day를 골라 공부 페이지에 English와 뜻을 쓰고 저장하면 R1~R10 시험지 첫 열이 채워져요.</p>
   <div class="install hidden" id="install"><b>앱처럼 쓰려면</b> · 사파리 아래 공유 버튼 → <b>홈 화면에 추가</b>. 홈 화면 아이콘으로 열어야 기록이 오래 안전하게 남아요.</div>
+  <div class="todo hidden" id="todo"></div>
   <div class="days" id="days"></div>
   <section class="sec">
     <h2>백업</h2>
@@ -120,7 +126,7 @@ body.locked{position:fixed;inset:0;overflow:hidden;overscroll-behavior:none;touc
 <section id="dayv" class="hidden">
   <div class="top">
     <button id="back">← 목차</button>
-    <h2 id="dtitle">Day 1</h2><small style="color:var(--soft);font-size:11px">v16</small>
+    <h2 id="dtitle">Day 1</h2><small style="color:var(--soft);font-size:11px">v17</small>
     <span class="sep"></span>
     <div class="grp" id="pens" style="display:flex;gap:4px"></div>
     <button id="eraser">지우개</button>
@@ -167,8 +173,11 @@ const FONT='-apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",s
 const STUDY=[['#',7],['English',40],['뜻',40],['완료',8]];
 const TEST=[['#',7],['문제',28],['답',30],['정답',22],['O/X',8]];
 const CQ=7,CA=35,CK=65,CO=87; // 문제 · 답 · 정답 · O/X column starts (mm from the half's left edge)
-const PAGES=['study',...Array.from({length:NR},(_,i)=>'R'+(i+1))];
-const isTest=p=>p[0]==='R',rnum=p=>+p.slice(1),ke=p=>rnum(p)%2===1;
+const PAGES=['study',...Array.from({length:NR},(_,i)=>'R'+(i+1)),'RV'];
+// 'RV' = 복습: always 뜻 → English, random order; 5 or more X means do it again
+const RVMAX=5,isRV=p=>p==='RV';
+const isTest=p=>p[0]==='R',rnum=p=>isRV(p)?NR+1:+p.slice(1),ke=p=>isRV(p)||rnum(p)%2===1;
+const today=()=>new Date().toLocaleDateString('sv');
 const PENS=[['#1F2328','검정'],['#E0342B','빨강']];
 const $=id=>document.getElementById(id);
 
@@ -188,7 +197,7 @@ const blank=()=>{const pages={},ox={};PAGES.forEach(p=>{pages[p]=[];ox[p]={}});r
 let D=null,day=0,page='study',hist={},timer=null;
 function summary(d){let done=0;for(let r=1;r<=NR;r++)if((d.ended&&d.ended['R'+r])||Object.keys(d.ox['R'+r]||{}).length)done=r;
   let wrong=0;if(done){const o=d.ox['R'+done];wrong=Object.values(o).filter(v=>v==='X').length}
-  return{saved:!!d.saved,done,wrong,words:(d.pages.study||[]).length>0,complete:!!d.complete,count:d.count||40}}
+  return{saved:!!d.saved,done,wrong,words:(d.pages.study||[]).length>0,complete:!!d.complete,count:d.count||40,savedAt:d.savedAt||null,rv:d.rv?{passed:!!d.rv.passed,attempt:d.rv.attempt||1,retry:!!d.rv.retry}:null}}
 function persist(){clearTimeout(timer);timer=setTimeout(flush,1500)}
 async function flush(){clearTimeout(timer);if(!D||!day)return;try{await put('days',day,D);await put('meta',day,summary(D))}catch(e){toast('저장 공간 오류: '+e.message)}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flush()});
@@ -199,10 +208,15 @@ async function renderHome(){
   meta=await loadCounts();
   $('days').innerHTML=Array.from({length:DAYS},(_,i)=>{const n=i+1,m=meta[n]||{};
     const st=m.complete?(m.done?`다 외웠어요 · R${m.done}까지`:'다 외웠어요'):!m.words?'시작 전':!m.saved?'공부 중':m.done?`R${m.done} 완료`:'저장됨 · 시험 전';
-    return `<div class="dwrap${m.complete?' complete':''}"><button class="day" data-d="${n}"><b>DAY ${String(n).padStart(2,'0')}</b><span class="meta">${st}${!m.complete&&m.done&&m.wrong?` · <span class="wr">틀림 ${m.wrong}</span>`:''}</span><span class="bar"><i style="width:${m.complete?100:(m.done||0)/NR*100}%"></i></span></button><button class="fin${m.complete?' on':''}" data-f="${n}" aria-label="Day ${n} 완료">${m.complete?'완료 ✓':'완료'}</button><button class="cnt" data-c="${n}" aria-label="Day ${n} 단어 수">${cntOf(n)}단어</button></div>`}).join('');
+    const rv=m.rv&&m.rv.passed?' · 복습 ✓':m.rv&&m.rv.retry?' · 복습 다시':'';
+    return `<div class="dwrap${m.complete?' complete':''}"><button class="day" data-d="${n}"><b>DAY ${String(n).padStart(2,'0')}</b><span class="meta">${st}${rv}${!m.complete&&m.done&&m.wrong?` · <span class="wr">틀림 ${m.wrong}</span>`:''}</span><span class="bar"><i style="width:${m.complete?100:(m.done||0)/NR*100}%"></i></span></button><button class="fin${m.complete?' on':''}" data-f="${n}" aria-label="Day ${n} 완료">${m.complete?'완료 ✓':'완료'}</button><button class="cnt" data-c="${n}" aria-label="Day ${n} 단어 수">${cntOf(n)}단어</button></div>`}).join('');
+  // review due: saved on an earlier day and not passed yet
+  const due=[];for(let n=1;n<=DAYS;n++){const m=meta[n];if(m&&m.saved&&m.savedAt&&m.savedAt<today()&&!(m.rv&&m.rv.passed)&&!m.complete)due.push(n)}
+  $('todo').innerHTML=due.length?'<b>오늘 복습</b>'+due.map(n=>`<button data-rv="${n}">Day ${n}</button>`).join(''):'';$('todo').classList.toggle('hidden',!due.length);
   const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
   $('install').classList.toggle('hidden',!!standalone);
 }
+$('todo').addEventListener('click',e=>{const b=e.target.closest('[data-rv]');if(b)location.hash=`d${b.dataset.rv}-RV`});
 $('days').addEventListener('click',async e=>{
   const cb=e.target.closest('.cnt');if(cb){openCount(+cb.dataset.c);return}
   const f=e.target.closest('.fin');
@@ -279,8 +293,8 @@ function prevMark(i,n){if(n<=NR){return n>1?D.ox['R'+(n-1)][i]||null:null}
   for(let r=NR;r>=1;r--){const v=D.ox['R'+r][i];if(v)return v}return null}
 function header(){
   const dd=String(day).padStart(2,'0');
-  txt(page==='study'?`DAY ${dd}`:`DAY ${dd} · R${rnum(page)}`,10,13.5,6.6,NAVY,700);
-  txt(page==='study'?`공부 · ${OFF+1}–${OFF+NW}번`:(ke(page)?'한→영 · 뜻 보고 영어 쓰기':'영→한 · 영어 보고 뜻 쓰기'),10,20,2.9,SOFT);
+  txt(page==='study'?`DAY ${dd}`:isRV(page)?`DAY ${dd} · 복습 ${(D.rv&&D.rv.attempt)||1}회차`:`DAY ${dd} · R${rnum(page)}`,10,13.5,6.6,NAVY,700);
+  txt(page==='study'?`공부 · ${OFF+1}–${OFF+NW}번`:(isRV(page)?`뜻 보고 영어 쓰기 · 랜덤 순서 · ${RVMAX}개 이상 틀리면 다시`:ke(page)?'한→영 · 뜻 보고 영어 쓰기':'영→한 · 영어 보고 뜻 쓰기'),10,20,2.9,SOFT);
   line(10,23.5,200,23.5,NAVY,.45);
 }
 function oxMark(cx,cy,v){
@@ -334,8 +348,11 @@ function table(){
   });
   if(t&&!showAns)HX.forEach(x0=>{rect(x0+CK+.15,rowY(0)+.15,21.7,ROWS*RH-.3,'#F4F5F7')});
   line(105,TOP,105,rowY(ROWS),NAVY,.6);
-  if(t&&D.ended&&D.ended[page]){rect(160,10.5,40,9,'#1E9E5A');txt('라운드 종료 ✓',180,15,3.4,'#fff',700,'center')}
+  if(isRV(page)&&D.rv){if(D.rv.passed){rect(160,10.5,40,9,'#1E9E5A');txt('복습 통과 ✓',180,15,3.4,'#fff',700,'center')}
+    else if(D.rv.retry){rect(150,10.5,50,9,RED);txt(`틀림 ${D.rv.wrong}개 · 다시 하기`,175,15,3.2,'#fff',700,'center')}}
+  else if(t&&D.ended&&D.ended[page]){rect(160,10.5,40,9,'#1E9E5A');txt('라운드 종료 ✓',180,15,3.4,'#fff',700,'center')}
   txt(page==='study'?'검정 = 단어 (저장하면 R1~R10에 복사)  ·  빨강 = 메모 (복사 안 됨)  ·  손가락은 누르기·확대·이동':
+    isRV(page)?`답 다 쓰면 [정답 보기] → O/X 톡  ·  [채점 완료]를 누르면 X가 ${RVMAX}개 이상일 때 새 순서로 다시`:
     `답 다 쓰면 [정답 보기] → O/X 톡 · 틀린 건 빨간 펜  ·  # = 단어 번호 + 이전 라운드 결과  ·  다 하면 [라운드 종료]`,10,290.5,2.6,SOFT);
 }
 function ink(s,dx,c){c=c||ctx;dx=dx||0;const p=s.p,n=p.length/2;c.strokeStyle=s.c;c.lineWidth=s.w*k;c.lineCap=c.lineJoin='round';c.beginPath();
@@ -428,7 +445,7 @@ function turn(d){const i=PAGES.indexOf(page)+d;if(i>=0&&i<PAGES.length)go(PAGES[
 $('prev').addEventListener('click',()=>turn(-1));$('next').addEventListener('click',()=>turn(1));
 
 /* ---------- page tabs (real buttons: finger or pencil) ---------- */
-$('tabs').innerHTML=PAGES.map(id=>`<button data-p="${id}" class="${id==='study'?'s':ke(id)?'k':'e'}">${id==='study'?'공부':id}</button>`).join('');
+$('tabs').innerHTML=PAGES.map(id=>`<button data-p="${id}" class="${id==='study'?'s':isRV(id)?'v':ke(id)?'k':'e'}">${id==='study'?'공부':isRV(id)?'복습':id}</button>`).join('');
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&b.dataset.p!==page)go(b.dataset.p)});
 
 /* ---------- toolbar ---------- */
@@ -436,14 +453,22 @@ $('pens').innerHTML=PENS.map(([c,n],i)=>`<button class="dot${i?'':' on'}" data-c
 $('pens').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;pen=b.dataset.c;setTool('pen')});
 $('eraser').addEventListener('click',()=>setTool(tool==='eraser'?'pen':'eraser'));
 $('undo').addEventListener('click',()=>{const h=hist[page];if(!h||!h.length)return;const v=JSON.parse(h.pop());D.pages[page]=v.it;D.ox[page]=v.ox||{};if(v.perm)(D.perm||(D.perm={}))[page]=v.perm;changed();draw()});
-$('save').addEventListener('click',()=>{D.saved=JSON.parse(JSON.stringify(D.pages.study.filter(st=>st.c===PENS[0][0])));D.dirty=false;
+$('save').addEventListener('click',()=>{D.saved=JSON.parse(JSON.stringify(D.pages.study.filter(st=>st.c===PENS[0][0])));D.dirty=false;D.savedAt=D.savedAt||today();
   let n=0;PAGES.slice(1).forEach(p=>{if(untouched(p)){(D.perm||(D.perm={}))[p]=newOrder();n++}});
-  persist();ui();toast(`검은 글씨만 복사했어요. 아직 안 푼 라운드 ${n}개는 순서를 섞었어요.`)});
+  persist();ui();toast(`검은 글씨만 복사했어요. 아직 안 푼 페이지 ${n}개는 순서를 섞었어요.`)});
 $('reveal').addEventListener('click',()=>{showAns=!showAns;ui();draw()});
 let shArm=0;$('shuffle').addEventListener('click',()=>{if(!isTest(page))return;const b=$('shuffle');
   if(!untouched(page)&&!shArm){shArm=1;b.textContent='답도 같이 섞여요 · 한 번 더';setTimeout(()=>{shArm=0;b.textContent='🔀 섞기'},2500);return}
   shArm=0;b.textContent='🔀 섞기';snap();reorder(page,newOrder());changed();draw();toast('순서를 섞었어요'+(D.pages[page].length?' · 쓴 답도 단어와 같이 옮겼어요':''))});
-$('endr').addEventListener('click',()=>{if(!isTest(page))return;D.ended=D.ended||{};
+$('endr').addEventListener('click',()=>{if(!isTest(page))return;
+  if(isRV(page)){const R=D.rv||(D.rv={attempt:1});
+    if(R.retry){snap();D.pages.RV=[];D.ox.RV={};D.perm.RV=newOrder();R.attempt=(R.attempt||1)+1;R.retry=false;showAns=false;persist();ui();draw();toast(`복습 ${R.attempt}회차 · 새 순서로 다시 해요`);return}
+    if(R.passed){R.passed=false;persist();ui();draw();toast('복습 통과를 취소했어요');return}
+    const wrong=Object.values(D.ox.RV).filter(v=>v==='X').length,words=Object.keys(wordGroups()).length||NW,left=Math.max(0,words-Object.keys(D.ox.RV).length);
+    R.wrong=wrong;R.at=today();if(wrong>=RVMAX){R.retry=true;persist();ui();draw();toast(`X ${wrong}개 · ${RVMAX}개 이상이라 다시 해요. [다시 하기]를 누르세요`)}
+    else{R.passed=true;persist();ui();draw();toast(`복습 통과! X ${wrong}개`+(left?` · O/X 안 한 단어 ${left}개`:''))}
+    return}
+  D.ended=D.ended||{};
   if(D.ended[page]){delete D.ended[page];persist();ui();draw();toast('라운드 종료를 취소했어요');return}
   const words=Object.keys(wordGroups()).length||NW,marked=Object.keys(D.ox[page]).length;
   D.ended[page]=true;persist();ui();draw();
@@ -457,6 +482,7 @@ function ui(){
   if(!D)return;const st=page==='study',sv=$('save');
   sv.classList.toggle('hidden',!st);$('shuffle').classList.toggle('hidden',st);$('reveal').classList.toggle('hidden',st);$('reveal').textContent=showAns?'정답 숨기기':'정답 보기';$('reveal').classList.toggle('on',showAns);$('endr').classList.toggle('hidden',st);
   const en=!st&&D.ended&&D.ended[page];$('endr').textContent=en?'종료됨 ✓':'라운드 종료';$('endr').classList.toggle('on',!!en);
+  if(isRV(page)){const R=D.rv||{};$('endr').textContent=R.retry?'다시 하기 ↻':R.passed?'통과 ✓':'채점 완료';$('endr').classList.toggle('on',!!(R.passed||R.retry))}
   const ok=D.saved&&!D.dirty;sv.textContent=ok?'저장됨 ✓':'저장 → R1~R10 복사';sv.classList.toggle('on',!!ok);sv.classList.toggle('need',!!(D.saved&&D.dirty));
   const pi=PAGES.indexOf(page);$('prev').disabled=pi<=0;$('next').disabled=pi>=PAGES.length-1;
   $('tabs').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.p===page));
@@ -465,7 +491,7 @@ function ui(){
 
 /* ---------- routing: #home, #d5, #d5-R3 ---------- */
 async function route(){
-  const m=location.hash.match(/^#d(\d+)(?:-(R\d+|study))?$/);
+  const m=location.hash.match(/^#d(\d+)(?:-(R\d+|RV|study))?$/);
   if(!m||+m[1]<1||+m[1]>DAYS){await flush();D=null;day=0;$('dayv').classList.add('hidden');document.body.classList.remove('locked');$('home').classList.remove('hidden');renderHome();return}
   const n=+m[1],p=m[2]&&PAGES.includes(m[2])?m[2]:'study';
   if(n!==day){await flush();let d=null;try{d=await get('days',n)}catch(e){}D=d||blank();PAGES.forEach(q=>{D.pages[q]=D.pages[q]||[];D.ox[q]=D.ox[q]||{}});D.done=D.done||{};D.perm=D.perm||{};D.ended=D.ended||{};day=n;hist={};await loadCounts();setCount(D.count||40);OFF=offsetOf(n)}
